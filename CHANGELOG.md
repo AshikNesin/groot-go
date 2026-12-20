@@ -3,6 +3,12 @@
 `go run ./.groot sync` shows the sections between a project's version and the
 one it syncs to. Each `## x.y.z` heading matches `.groot/VERSION`.
 
+## 0.1.1
+
+- groot.mk no longer becomes the default goal of the Makefile that includes it:
+  a bare `make` runs the project's first target again. Projects that set
+  `.DEFAULT_GOAL` to work around it can drop that line.
+
 ## 0.1.0
 
 - First release: the groot feature set in Go.
