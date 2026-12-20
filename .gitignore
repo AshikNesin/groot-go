@@ -1,0 +1,19 @@
+# build output
+/bin/
+
+# local state
+data/
+local/
+*.db
+*.db-shm
+*.db-wal
+.env
+
+# UI: dependencies and build output (dist/.gitkeep stays so go:embed always
+# has a match before the UI is built)
+node_modules/
+web/dist/*
+!web/dist/.gitkeep
+
+# groot sync: per-run output
+.groot/sync-report.json
