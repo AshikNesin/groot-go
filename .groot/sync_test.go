@@ -397,3 +397,47 @@ func TestSyncRefusesInGrootGoItself(t *testing.T) {
 		t.Error("report written")
 	}
 }
+
+// A release that moves boilerplate (0.3.0 moved kit/ to groot/) syncs with
+// the lists of the commits it syncs between, so the copy of the tool that
+// runs need not know either path: here it knows neither lib/ nor pkg/.
+func TestSyncMovesBoilerplateTheRunningToolDoesNotList(t *testing.T) {
+	patterns := func(dir string) string {
+		return "package main\n\nvar syncedPatterns = []string{\n\t\"" + dir + "/**\",\n\t\".groot/**\",\n}\n"
+	}
+	bp, _ := newBoilerplate(t)
+	writeFiles(t, bp, map[string]string{
+		".groot/patterns.go": patterns("lib"),
+		"lib/l.txt":          "boilerplate\n",
+	})
+	commitAll(t, bp, "lib")
+	proj := newAdoptedProject(t, bp)
+	writeFiles(t, proj, map[string]string{"lib/l.txt": "boilerplate\n"})
+	commitAll(t, proj, "lib as adopted by a tool that lists it")
+
+	removeT(t, bp, "lib/l.txt")
+	writeFiles(t, bp, map[string]string{
+		".groot/patterns.go": patterns("pkg"),
+		"pkg/l.txt":          "boilerplate\n",
+	})
+	commitAll(t, bp, "move lib/ to pkg/")
+
+	mustRun(t, "sync", "-project", proj, "-from", bp)
+	if exists(proj, "lib/l.txt") {
+		t.Error("lib/l.txt kept: the base commit's list syncs it, and groot-go deleted it")
+	}
+	if got := readT(t, proj, "pkg/l.txt"); got != "boilerplate\n" {
+		t.Errorf("pkg/l.txt = %q, want the boilerplate's file: the target commit's list syncs it", got)
+	}
+}
+
+func TestSyncedPatternsIn(t *testing.T) {
+	src := "package main\n\nvar other = []string{\"x\"}\n\nvar syncedPatterns = []string{\n\t\"groot/**\", // comment\n\t`.groot/**`,\n}\n"
+	got := syncedPatternsIn([]byte(src))
+	if strings.Join(got, ",") != "groot/**,.groot/**" {
+		t.Errorf("syncedPatternsIn = %q", got)
+	}
+	if got := syncedPatternsIn([]byte("not go")); got != nil {
+		t.Errorf("syncedPatternsIn(broken) = %q, want nil", got)
+	}
+}

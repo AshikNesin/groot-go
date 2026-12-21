@@ -22,6 +22,16 @@ grep -rl --include='*.go' 'M/kit/' . | xargs sed -i -E \
 
 Then rename `notify.` to `notification.` where you use it, and run `gofmt -w`.
 
+**From 0.2.x, sync twice.** The 0.2 sync tool that runs the first sync doesn't list `groot/**`: it deletes `kit/` and updates `.groot/` but adds no `groot/`. Restore the sync state and run the new tool:
+
+```sh
+make groot-sync
+git checkout HEAD -- .groot/boilerplate-sync.json
+make groot-sync
+```
+
+- **Sync tool:** sync now classifies with the `syncedPatterns` of both groot-go commits it syncs between, not just its own copy's. A later release that moves boilerplate syncs in one run.
+
 ## 0.2.0
 
 Closer to groot, on the wire:

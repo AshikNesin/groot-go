@@ -5,8 +5,12 @@ package main
 // and docs/groot/sync.md points here rather than repeating the lists.
 
 import (
+	"go/ast"
+	"go/parser"
+	"go/token"
 	"path"
 	"regexp"
+	"strconv"
 	"strings"
 	"sync"
 )
@@ -91,6 +95,49 @@ const (
 // Classifier classifies paths for one project's exclusions.
 type Classifier struct {
 	exclusions []string
+	synced     []string // more synced patterns: see AddSynced
+}
+
+// AddSynced adds synced patterns to this copy's own. Sync adds those of the
+// groot-go commits it syncs between, so a release that moves boilerplate
+// (kit/ to groot/ in 0.3.0) syncs right even when an older copy of this
+// tool runs it: the old paths are deleted and the new ones added.
+func (c *Classifier) AddSynced(patterns ...string) {
+	c.synced = append(c.synced, patterns...)
+}
+
+// syncedPatternsIn returns the syncedPatterns list of a patterns.go source:
+// nil when there is none to read.
+func syncedPatternsIn(src []byte) []string {
+	f, err := parser.ParseFile(token.NewFileSet(), "patterns.go", src, parser.SkipObjectResolution)
+	if err != nil {
+		return nil
+	}
+	var out []string
+	ast.Inspect(f, func(n ast.Node) bool {
+		spec, ok := n.(*ast.ValueSpec)
+		if !ok {
+			return true
+		}
+		for i, name := range spec.Names {
+			if name.Name != "syncedPatterns" || i >= len(spec.Values) {
+				continue
+			}
+			lit, ok := spec.Values[i].(*ast.CompositeLit)
+			if !ok {
+				continue
+			}
+			for _, e := range lit.Elts {
+				if b, ok := e.(*ast.BasicLit); ok && b.Kind == token.STRING {
+					if v, err := strconv.Unquote(b.Value); err == nil {
+						out = append(out, v)
+					}
+				}
+			}
+		}
+		return false
+	})
+	return out
 }
 
 // NewClassifier returns a Classifier honouring the project's
@@ -107,7 +154,7 @@ func (c *Classifier) Classify(p string) Class {
 		return ClassImmutable
 	case matchAny(c.exclusions, p):
 		return ClassExcluded
-	case matchAny(syncedPatterns, p):
+	case matchAny(syncedPatterns, p), matchAny(c.synced, p):
 		return ClassSynced
 	case matchAny(appOwnedPatterns, p):
 		return ClassAppOwned
