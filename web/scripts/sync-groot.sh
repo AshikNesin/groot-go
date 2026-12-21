@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # groot-go only (never synced to projects). Refresh the vendored groot UI
 # (web/vendor/groot) from a groot checkout. Projects built on groot-go get
-# it from groot-go with `go run ./.groot sync`, like the rest of the kit.
+# it from groot-go with `go run ./.groot sync`, like the rest of groot/.
 #
 #   web/scripts/sync-groot.sh [path/to/groot]     (default: ../groot next to this repo)
 #

@@ -4,15 +4,15 @@ import (
 	"database/sql"
 	"embed"
 
-	"github.com/ashiknesin/groot-go/kit/schema"
-	"github.com/ashiknesin/groot-go/kit/sqlitedb"
+	"github.com/ashiknesin/groot-go/groot/core/schema"
+	"github.com/ashiknesin/groot-go/groot/core/sqlitedb"
 )
 
 //go:embed migrations/*.sql
 var migrations embed.FS
 
 // OpenDB opens the SQLite file at path and applies pending migrations: the
-// kit's tables first (users, sessions, jobs, MCP…, recorded in
+// groot's tables first (users, sessions, jobs, MCP…, recorded in
 // groot_migrations), then the app's own (migrations/, recorded in
 // migrations).
 func OpenDB(path string) (*sql.DB, error) {

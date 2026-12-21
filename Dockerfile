@@ -23,7 +23,7 @@ FROM gcr.io/distroless/static-debian12:nonroot
 COPY --from=build /out/app /app
 # /data is owned by the nonroot user so a new volume mounted there is writable.
 COPY --from=build --chown=65532:65532 /out/data /data
-# groot's environment (kit/config). JWT_SECRET_KEY and ADMIN_AUTH_KEY must be
+# groot's environment (groot/core/config). JWT_SECRET_KEY and ADMIN_AUTH_KEY must be
 # set at run time: production refuses to start without them.
 ENV APP_ENV=production PORT=3000 DATABASE_URL=/data/prod.db UPLOADS_DIR=/data/uploads
 VOLUME /data

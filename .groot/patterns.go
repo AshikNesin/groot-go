@@ -14,7 +14,7 @@ import (
 // Synced paths are boilerplate: groot-go owns them, sync three-way merges
 // them into a project, and upstream sends a project's changes back.
 var syncedPatterns = []string{
-	"kit/**",
+	"groot/**",
 	".groot/**",
 	"web/vendor/groot/**",
 	"web/embed.go",
@@ -37,7 +37,7 @@ var immutablePatterns = []string{
 	"**/*.key",
 }
 
-// Merged paths are app-owned files that carry something the kit needs;
+// Merged paths are app-owned files that carry something groot/ needs;
 // sync merges only that part (see gomod.go and pkgjson.go).
 const (
 	goModPath       = "go.mod"
@@ -135,7 +135,7 @@ var (
 // Match reports whether the slash-separated path p matches glob pattern
 // pat. "*" matches within one path segment, "**" matches any number of
 // segments (including none), "?" one character. A pattern with no glob
-// characters that names a directory ("kit") matches everything under it.
+// characters that names a directory ("groot") matches everything under it.
 func Match(pat, p string) bool {
 	p = path.Clean(strings.TrimPrefix(p, "./"))
 	pat = strings.TrimSuffix(strings.TrimPrefix(pat, "./"), "/")

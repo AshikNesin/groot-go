@@ -4,7 +4,7 @@ import (
 	"context"
 	"encoding/json"
 
-	"github.com/ashiknesin/groot-go/kit/mcp"
+	"github.com/ashiknesin/groot-go/groot/core/mcp"
 )
 
 // The todo tools (groot's todo.mcp.ts): the reference for exposing a

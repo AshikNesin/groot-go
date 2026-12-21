@@ -4,7 +4,7 @@
 //	groot-go [serve]   run the server
 //	groot-go version   print the version
 //
-// Configuration is groot's environment variables (kit/config: PORT,
+// Configuration is groot's environment variables (groot/core/config: PORT,
 // DATABASE_URL, JWT_SECRET_KEY, ORIGIN, …), read from the environment and,
 // when present, a .env file in the working directory (the environment wins).
 package main
@@ -26,9 +26,9 @@ import (
 	_ "time/tzdata" // job schedules name time zones; distroless images ship none
 
 	"github.com/ashiknesin/groot-go/app"
-	"github.com/ashiknesin/groot-go/kit/config"
-	"github.com/ashiknesin/groot-go/kit/logger"
-	"github.com/ashiknesin/groot-go/kit/notify"
+	"github.com/ashiknesin/groot-go/groot/core/config"
+	"github.com/ashiknesin/groot-go/groot/core/logger"
+	"github.com/ashiknesin/groot-go/groot/core/notification"
 )
 
 // version is set at build time: -ldflags "-X main.version=v1.2.3".
@@ -106,7 +106,7 @@ func serve() error {
 		return err
 	}
 	if env.IsProduction() {
-		go notify.New(env, notify.Options{}).SendServerStartup(ctx, env.Port, env.Mode)
+		go notification.New(env, notification.Options{}).SendServerStartup(ctx, env.Port, env.Mode)
 	}
 
 	select {

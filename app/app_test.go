@@ -10,9 +10,9 @@ import (
 	"testing/fstest"
 	"time"
 
-	"github.com/ashiknesin/groot-go/kit/config"
-	"github.com/ashiknesin/groot-go/kit/jobs"
-	"github.com/ashiknesin/groot-go/kit/storage"
+	"github.com/ashiknesin/groot-go/groot/core/config"
+	"github.com/ashiknesin/groot-go/groot/core/storage"
+	"github.com/ashiknesin/groot-go/groot/jobs"
 )
 
 type harness struct {

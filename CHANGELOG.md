@@ -3,6 +3,25 @@
 `go run ./.groot sync` shows the sections between a project's version and the
 one it syncs to. Each `## x.y.z` heading matches `.groot/VERSION`.
 
+## 0.3.0
+
+`kit/` is now `groot/`, laid out like groot's npm workspace so each import names its groot package:
+
+- `kit/<pkg>` moved to `groot/core/<pkg>` (`@groot/core`): api, auth, config, kv, logger, mcp, passkey, ratelimit, schema, server, settings, spa, sqlitedb and storage.
+- `kit/jobs` moved to `groot/jobs` (`@groot/jobs`) and `kit/ai` to `groot/ai` (`@groot/ai`).
+- `kit/notify` is now `groot/core/notification`, package `notification`, groot's name for it.
+
+Breaking for project code that imports these packages. After `make groot-sync`, which removes `kit/` and adds `groot/`, update your imports. In a module `M`:
+
+```sh
+grep -rl --include='*.go' 'M/kit/' . | xargs sed -i -E \
+  -e 's#M/kit/notify#M/groot/core/notification#' \
+  -e 's#M/kit/(jobs|ai)#M/groot/\1#' \
+  -e 's#M/kit/#M/groot/core/#'
+```
+
+Then rename `notify.` to `notification.` where you use it, and run `gofmt -w`.
+
 ## 0.2.0
 
 Closer to groot, on the wire:

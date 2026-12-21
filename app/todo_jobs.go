@@ -4,7 +4,7 @@ import (
 	"context"
 	"time"
 
-	"github.com/ashiknesin/groot-go/kit/jobs"
+	"github.com/ashiknesin/groot-go/groot/jobs"
 )
 
 // The todo jobs (groot's todo.jobs.ts). Queue one with

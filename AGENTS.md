@@ -5,9 +5,9 @@ A Go app built on groot-go: the Go twin of groot (same `/api/v1`, same UI).
 ## Layout
 
 - **`app/`, `cmd/`, `web/src/`: the app.** Yours to change.
-- **`kit/`: the shared kit.** Synced from groot-go (`docs/groot/sync.md`).
-  - Fix kit bugs here, then send the fix back with `make groot-upstream`.
-  - Never import `app/` from `kit/`.
+- **`groot/`: groot's packages in Go**, laid out like groot's workspace: `groot/core/*` is `@groot/core/*`, `groot/jobs` is `@groot/jobs`, `groot/ai` is `@groot/ai`. Synced from groot-go (`docs/groot/sync.md`).
+  - Fix bugs here, then send the fix back with `make groot-upstream`.
+  - Never import `app/` from `groot/`.
 - **`web/vendor/groot/`: groot's React UI.** Vendored and synced.
   - Don't edit it. Change behaviour from `web/src` and the shell's config.
 - **`.groot/`: the sync tool.**
@@ -30,7 +30,7 @@ A Go app built on groot-go: the Go twin of groot (same `/api/v1`, same UI).
 - **Timestamps:** stored as Unix milliseconds; sent as `api.Time` (JavaScript ISO strings).
 - **Migrations:** never edit one that has shipped; add the next number.
   - App tables live in `app/migrations` (table `migrations`).
-  - Kit tables live in `kit/schema/migrations` (table `groot_migrations`).
+  - Kit tables live in `groot/core/schema/migrations` (table `groot_migrations`).
 - **Tests:**
   - Call the real handler or function with a real SQLite file in `t.TempDir()`, and assert what a caller sees.
   - Expected values are literals.

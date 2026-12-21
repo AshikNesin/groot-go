@@ -1,14 +1,14 @@
-// Package app is the example application built on the groot-go kit, the Go
+// Package app is the example application built on groot-go, the Go
 // twin of groot's apps/web/src/server: the part a new project replaces.
 // It is app-owned: `go run ./.groot sync` never touches it.
 //
-// New wires the kit the way groot's app.ts does:
+// New wires groot's packages the way groot's app.ts does:
 //
 //	public      /api/v1/auth, /api/v1/passkey
-//	MCP         /mcp, /.well-known/oauth-*, /oauth/*  (kit/mcp)
+//	MCP         /mcp, /.well-known/oauth-*, /oauth/*  (groot/core/mcp)
 //	session     /api/v1/todos (todos.go), /jobs, /storage, /settings, /mcp
-//	probes      /health, /ready                        (kit/server)
-//	everything else: the React UI embedded from web/dist (kit/spa)
+//	probes      /health, /ready                        (groot/core/server)
+//	everything else: the React UI embedded from web/dist (groot/core/spa)
 package app
 
 import (
@@ -17,18 +17,18 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/ashiknesin/groot-go/kit/api"
-	"github.com/ashiknesin/groot-go/kit/auth"
-	"github.com/ashiknesin/groot-go/kit/config"
-	"github.com/ashiknesin/groot-go/kit/jobs"
-	"github.com/ashiknesin/groot-go/kit/kv"
-	"github.com/ashiknesin/groot-go/kit/mcp"
-	"github.com/ashiknesin/groot-go/kit/passkey"
-	"github.com/ashiknesin/groot-go/kit/ratelimit"
-	"github.com/ashiknesin/groot-go/kit/server"
-	"github.com/ashiknesin/groot-go/kit/settings"
-	"github.com/ashiknesin/groot-go/kit/spa"
-	"github.com/ashiknesin/groot-go/kit/storage"
+	"github.com/ashiknesin/groot-go/groot/core/api"
+	"github.com/ashiknesin/groot-go/groot/core/auth"
+	"github.com/ashiknesin/groot-go/groot/core/config"
+	"github.com/ashiknesin/groot-go/groot/core/kv"
+	"github.com/ashiknesin/groot-go/groot/core/mcp"
+	"github.com/ashiknesin/groot-go/groot/core/passkey"
+	"github.com/ashiknesin/groot-go/groot/core/ratelimit"
+	"github.com/ashiknesin/groot-go/groot/core/server"
+	"github.com/ashiknesin/groot-go/groot/core/settings"
+	"github.com/ashiknesin/groot-go/groot/core/spa"
+	"github.com/ashiknesin/groot-go/groot/core/storage"
+	"github.com/ashiknesin/groot-go/groot/jobs"
 	"github.com/ashiknesin/groot-go/web"
 )
 
@@ -36,7 +36,7 @@ import (
 const Name = "groot-go"
 
 // Configure is the app's config: groot's apps/web/src/server/config.ts.
-// Change the kit's defaults for this app here.
+// Change groot's defaults for this app here.
 func Configure(env config.Env, c *config.Config) {
 	c.App.Name = Name
 }
