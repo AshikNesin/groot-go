@@ -117,6 +117,7 @@ func serve() error {
 	slog.Info("shutting down")
 	a.MarkShuttingDown()
 	a.Jobs.Stop()
+	a.MCP.Close() // end open MCP listen streams so Shutdown need not wait for them
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	return srv.Shutdown(shutdownCtx)

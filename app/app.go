@@ -60,6 +60,7 @@ type Options struct {
 type App struct {
 	*server.App
 	Jobs     *jobs.Queue
+	MCP      *mcp.Service
 	Settings *settings.Service
 	Auth     *auth.Service
 	Todos    *Todos
@@ -87,14 +88,14 @@ func New(o Options) (*App, error) {
 	todos := &Todos{DB: o.DB, Now: o.Now}
 	registerTodoJobs(queue, todos)
 
-	mcpSvc := mcp.New(mcp.Options{DB: o.DB, Env: o.Env, Config: cfg, Auth: authSvc, Limits: limits, Now: o.Now, ServerName: Name})
+	mcpSvc := mcp.New(mcp.Options{DB: o.DB, Env: o.Env, Config: cfg, Auth: authSvc, Limits: limits, Now: o.Now})
 	mcpSvc.AddTool(mcp.Whoami)
 	registerTodoTools(mcpSvc, todos)
 
 	appSettings := settings.New(o.DB, settings.Options{Now: o.Now})
 	store := storage.New(storage.Options{Adapter: o.Storage, Config: cfg, RequireSession: authSvc.RequireSession, Limits: limits})
 
-	a := &App{Jobs: queue, Settings: appSettings, Auth: authSvc, Todos: todos}
+	a := &App{Jobs: queue, MCP: mcpSvc, Settings: appSettings, Auth: authSvc, Todos: todos}
 	a.App = server.New(server.Options{
 		Env:            o.Env,
 		Now:            o.Now,

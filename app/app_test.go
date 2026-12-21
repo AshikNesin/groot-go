@@ -235,6 +235,11 @@ func TestTodoToolsOverMCP(t *testing.T) {
 		t.Fatalf("unknown id = %s", out)
 	}
 	out = rpc(`{"jsonrpc":"2.0","id":3,"method":"tools/list"}`)
+	// What groot's MCP SDK lists for its set_todo_completed zod schema.
+	const grootInput = `"inputSchema":{"type":"object","$schema":"https://json-schema.org/draft/2020-12/schema","properties":{"id":{"type":"integer","exclusiveMinimum":0,"maximum":9007199254740991},"completed":{"type":"boolean"}},"required":["id","completed"]}`
+	if !strings.Contains(out, grootInput) {
+		t.Errorf("set_todo_completed schema differs from groot's: %s", out)
+	}
 	for _, name := range []string{"whoami", "list_todos", "create_todo", "set_todo_completed"} {
 		if !strings.Contains(out, `"name":"`+name+`"`) {
 			t.Errorf("tools/list lacks %s: %s", name, out)
