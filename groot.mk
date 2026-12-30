@@ -15,8 +15,10 @@ _groot_default_goal := $(.DEFAULT_GOAL)
 
 VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 LDFLAGS ?= -s -w -X main.version=$(VERSION)
-# pnpm reads web/package.json's packageManager; never let it swap itself.
-PNPM ?= npm_config_manage_package_manager_versions=false pnpm
+# pnpm reads web/package.json's packageManager; never let it swap itself. The
+# second setting is pnpm 11 and later's: without it, --frozen-lockfile fails
+# because the lockfile doesn't list pnpm.
+PNPM ?= npm_config_manage_package_manager_versions=false pnpm_config_pm_on_fail=ignore pnpm
 GROOT ?= go run ./.groot
 
 .PHONY: web web-dev go-build go-test go-vet groot-test \

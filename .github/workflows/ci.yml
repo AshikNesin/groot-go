@@ -12,6 +12,9 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
+    env:
+      # As in groot.mk: pnpm must not add itself to the frozen lockfile.
+      pnpm_config_pm_on_fail: ignore
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-go@v6

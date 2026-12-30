@@ -7,6 +7,7 @@ one it syncs to. Each `## x.y.z` heading matches `.groot/VERSION`.
 
 - `sqlitedb.Open` keeps a pool of 8 connections. It kept two and reopened the rest under load. With 256 clients, reads are about 4 times faster; with 64, writes are about twice as fast.
 - A query now waits when all 8 are busy. Code that queries the `*sql.DB` while it still holds rows or a transaction can hang under load: finish with one first.
+- `groot.mk` works with pnpm 12, which refused `--frozen-lockfile` because the lockfile doesn't list pnpm itself.
 
 ## 0.3.0
 
