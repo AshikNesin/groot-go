@@ -1,12 +1,14 @@
 package sqlitedb
 
 import (
+	"context"
 	"database/sql"
 	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
 	"testing/fstest"
+	"time"
 )
 
 func TestDSNKeepsCallerParameters(t *testing.T) {
@@ -46,6 +48,30 @@ func TestOpenTurnsOnForeignKeysAndWAL(t *testing.T) {
 	}
 	if fk != 1 || mode != "wal" {
 		t.Fatalf("foreign_keys=%d journal_mode=%s, want 1 and wal", fk, mode)
+	}
+}
+
+func TestOpenKeepsEightConnectionsAndNoMore(t *testing.T) {
+	db := open(t)
+	var held []*sql.Conn
+	for range 8 {
+		c, err := db.Conn(t.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		held = append(held, c)
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 50*time.Millisecond)
+	defer cancel()
+	if c, err := db.Conn(ctx); err == nil {
+		c.Close()
+		t.Fatal("a ninth connection opened")
+	}
+	for _, c := range held {
+		c.Close()
+	}
+	if n := db.Stats().Idle; n != 8 {
+		t.Fatalf("%d connections kept open, want 8", n)
 	}
 }
 

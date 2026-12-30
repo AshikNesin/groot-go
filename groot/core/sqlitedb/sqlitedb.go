@@ -42,13 +42,25 @@ func DSN(path string) string {
 	}
 }
 
+// MaxConns is how many connections Open's pool holds, all kept open.
+// database/sql keeps only two idle by default and reopens the rest, pragmas
+// and all, on every busy request. More than this makes writers fight over
+// SQLite's one write lock.
+const MaxConns = 8
+
 // Open opens the SQLite database at path (created if missing). It does not
 // run migrations: call Migrate.
+//
+// The pool has MaxConns connections, and a query waits for a free one. So
+// finish with one (close the rows, end the transaction) before you query the
+// *sql.DB again: requests that each hold one and wait for another hang.
 func Open(path string) (*sql.DB, error) {
 	db, err := sql.Open("sqlite", DSN(path))
 	if err != nil {
 		return nil, err
 	}
+	db.SetMaxOpenConns(MaxConns)
+	db.SetMaxIdleConns(MaxConns)
 	if err := db.Ping(); err != nil {
 		db.Close()
 		return nil, fmt.Errorf("open %s: %w", path, err)
