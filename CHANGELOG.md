@@ -3,6 +3,11 @@
 `go run ./.groot sync` shows the sections between a project's version and the
 one it syncs to. Each `## x.y.z` heading matches `.groot/VERSION`.
 
+## 0.3.1
+
+- `sqlitedb.Open` keeps a pool of 8 connections. It kept two and reopened the rest under load. With 256 clients, reads are about 4 times faster; with 64, writes are about twice as fast.
+- A query now waits when all 8 are busy. Code that queries the `*sql.DB` while it still holds rows or a transaction can hang under load: finish with one first.
+
 ## 0.3.0
 
 `kit/` is now `groot/`, laid out like groot's npm workspace so each import names its groot package:

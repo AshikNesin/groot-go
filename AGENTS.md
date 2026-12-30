@@ -28,6 +28,7 @@ A Go app built on groot-go: the Go twin of groot (same `/api/v1`, same UI).
   - Handlers return errors (`api.NotFound("Todo not found")`).
   - Bodies are parsed with `api.Parse` and validated with `api.Fields` (groot's `{field: [messages]}` shape).
 - **Timestamps:** stored as Unix milliseconds; sent as `api.Time` (JavaScript ISO strings).
+- **Database connections:** the pool has 8. Close rows and end a transaction before you query the `*sql.DB` again, or busy requests hang waiting for each other.
 - **Migrations:** never edit one that has shipped; add the next number.
   - App tables live in `app/migrations` (table `migrations`).
   - Kit tables live in `groot/core/schema/migrations` (table `groot_migrations`).
