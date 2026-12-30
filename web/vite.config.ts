@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import { defineConfig, type Plugin } from "vite";
-import { GO_ROUTES, grootAliases } from "./vite.groot";
+import { GO_ROUTES, grootAliases, precompress } from "./vite.groot";
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 const outDir = path.resolve(root, "dist");
@@ -22,7 +22,7 @@ function keepGitkeep(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [react(), tailwindcss(), keepGitkeep()],
+  plugins: [react(), tailwindcss(), keepGitkeep(), precompress()],
   resolve: {
     alias: grootAliases(root),
   },

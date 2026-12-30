@@ -29,6 +29,7 @@ import (
 	"github.com/ashiknesin/groot-go/groot/core/api"
 	"github.com/ashiknesin/groot-go/groot/core/config"
 	"github.com/ashiknesin/groot-go/groot/core/ratelimit"
+	"github.com/ashiknesin/groot-go/groot/core/sqlitedb"
 )
 
 // CookieName is the session cookie.
@@ -69,6 +70,7 @@ type Service struct {
 	cfg    *config.Config
 	limits *ratelimit.Set
 	now    func() time.Time
+	stmts  sqlitedb.Stmts // the session lookup, run on every signed-in request
 }
 
 // New returns the auth service. limits may be nil (no rate limiting);
@@ -344,7 +346,7 @@ func (s *Service) SessionUser(r *http.Request) (User, error) {
 		return User{}, SessionInvalid("Invalid or expired token")
 	}
 	var version int64
-	u, err := scanUserVersion(s.db.QueryRowContext(r.Context(), `SELECT `+userColumns+`, token_version FROM users WHERE id = ?`, claims.UserID), &version)
+	u, err := scanUserVersion(s.stmts.QueryRow(r.Context(), s.db, `SELECT `+userColumns+`, token_version FROM users WHERE id = ?`, claims.UserID), &version)
 	if errors.Is(err, sql.ErrNoRows) {
 		return User{}, SessionInvalid("Account no longer exists")
 	}

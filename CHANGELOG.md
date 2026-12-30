@@ -3,6 +3,13 @@
 `go run ./.groot sync` shows the sections between a project's version and the
 one it syncs to. Each `## x.y.z` heading matches `.groot/VERSION`.
 
+## 0.3.2
+
+- The UI is stored compressed. `precompress()` (`web/vite.groot.ts`) writes each text file under `assets/` as `.gz` and `.br` in place of the file, and `spa.Handler` sends the stored bytes to a browser that accepts them (a client that accepts neither gets the `.gz` unpacked). Add `precompress()` to the plugins in your `web/vite.config.ts`; without it nothing changes. `vite preview` cannot serve such a build: run the binary.
+- The template loads each page when its route is first opened (`web/src/App.tsx`). With both, a first visit downloads 335 kB, down from 1,362 kB.
+- `sqlitedb.Stmts` keeps a query prepared. The session lookup, which runs on every signed-in request, uses it.
+- `api.OK`, `api.Fail` and `api.WriteError` encode a struct, not a map, and `api.Time` allocates once. The JSON is the same, byte for byte.
+
 ## 0.3.1
 
 - `sqlitedb.Open` keeps a pool of 8 connections. It kept two and reopened the rest under load. With 256 clients, reads are about 4 times faster; with 64, writes are about twice as fast.

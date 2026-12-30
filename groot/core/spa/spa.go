@@ -2,14 +2,26 @@
 // embedded with go:embed) for every path the route table does not claim:
 // real files as they are, any other path index.html, so the browser's own
 // routes (/todos, /settings/theme) survive a reload.
+//
+// A file may be stored compressed: app.js.gz (and optionally app.js.br)
+// beside or in place of app.js. A browser that accepts the encoding gets
+// those bytes as they are; any other client gets app.js, unpacked from the
+// .gz when the plain file is not there. The build writes them (see
+// precompress in web/vite.groot.ts), so the server compresses nothing at
+// run time and the binary embeds the small files only.
 package spa
 
 import (
+	"bytes"
+	"compress/gzip"
 	"html"
+	"io"
 	"io/fs"
+	"mime"
 	"net/http"
 	"path"
 	"strings"
+	"time"
 )
 
 // Options configure Handler. The zero value works.
@@ -51,7 +63,8 @@ func Handler(dist fs.FS, o Options) http.Handler {
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		name := strings.TrimPrefix(path.Clean(r.URL.Path), "/")
 		if name != "" && name != "." && name != "index.html" {
-			if st, err := fs.Stat(dist, name); err == nil && !st.IsDir() {
+			plain, packed := isFile(dist, name), isFile(dist, name+".gz")
+			if plain || packed {
 				if strings.HasPrefix(name, "assets/") {
 					// Vite names every file under assets/ by its content
 					// hash, so a cached copy can never be stale.
@@ -59,7 +72,27 @@ func Handler(dist fs.FS, o Options) http.Handler {
 				} else {
 					w.Header().Set("Cache-Control", "no-cache")
 				}
-				files.ServeHTTP(w, r)
+				encoding := ""
+				if packed {
+					w.Header().Add("Vary", "Accept-Encoding")
+					accept := r.Header.Get("Accept-Encoding")
+					switch {
+					case accepts(accept, "br") && isFile(dist, name+".br"):
+						encoding = "br"
+					case accepts(accept, "gzip"):
+						encoding = "gzip"
+					}
+				}
+				switch {
+				case encoding == "br":
+					serveStored(w, r, dist, name, name+".br", encoding)
+				case encoding == "gzip":
+					serveStored(w, r, dist, name, name+".gz", encoding)
+				case plain:
+					files.ServeHTTP(w, r)
+				default:
+					serveUnpacked(w, r, dist, name)
+				}
 				return
 			}
 			if strings.HasPrefix(name, "assets/") {
@@ -77,6 +110,77 @@ func Handler(dist fs.FS, o Options) http.Handler {
 		}
 		_, _ = w.Write(index)
 	})
+}
+
+func isFile(dist fs.FS, name string) bool {
+	st, err := fs.Stat(dist, name)
+	return err == nil && !st.IsDir()
+}
+
+// accepts reports whether an Accept-Encoding header allows coding.
+func accepts(header, coding string) bool {
+	for header != "" {
+		var part string
+		part, header, _ = strings.Cut(header, ",")
+		name, params, _ := strings.Cut(part, ";")
+		if !strings.EqualFold(strings.TrimSpace(name), coding) {
+			continue
+		}
+		q := strings.TrimSpace(params)
+		return q != "q=0" && q != "q=0.0" && q != "q=0.00" && q != "q=0.000"
+	}
+	return false
+}
+
+func contentType(name string) string {
+	if t := mime.TypeByExtension(path.Ext(name)); t != "" {
+		return t
+	}
+	return "application/octet-stream"
+}
+
+// serveStored sends the compressed file stored as name's encoding.
+func serveStored(w http.ResponseWriter, r *http.Request, dist fs.FS, name, stored, encoding string) {
+	f, err := dist.Open(stored)
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	defer f.Close()
+	content, ok := f.(io.ReadSeeker)
+	if !ok {
+		data, err := io.ReadAll(f)
+		if err != nil {
+			http.Error(w, "internal server error", http.StatusInternalServerError)
+			return
+		}
+		content = bytes.NewReader(data)
+	}
+	w.Header().Set("Content-Type", contentType(name))
+	w.Header().Set("Content-Encoding", encoding)
+	http.ServeContent(w, r, "", time.Time{}, content)
+}
+
+// serveUnpacked sends name from its .gz to a client that does not accept
+// gzip (a script, an old proxy): rare, so it is unpacked per request.
+func serveUnpacked(w http.ResponseWriter, r *http.Request, dist fs.FS, name string) {
+	f, err := dist.Open(name + ".gz")
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	defer f.Close()
+	zr, err := gzip.NewReader(f)
+	if err != nil {
+		http.Error(w, "internal server error", http.StatusInternalServerError)
+		return
+	}
+	defer zr.Close()
+	w.Header().Set("Content-Type", contentType(name))
+	if r.Method == http.MethodHead {
+		return
+	}
+	_, _ = io.Copy(w, zr)
 }
 
 func defaultNotBuilt(name string) string {

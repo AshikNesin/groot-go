@@ -6,7 +6,6 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit",
-    "preview": "vite preview",
     "sync:groot": "bash scripts/sync-groot.sh"
   },
   "packageManager": "pnpm@12.0.0",
