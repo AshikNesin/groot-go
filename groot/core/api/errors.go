@@ -126,9 +126,5 @@ func WriteError(w http.ResponseWriter, r *http.Request, err error) {
 	} else {
 		slog.DebugContext(r.Context(), "request refused", "method", r.Method, "path", r.URL.Path, "status", e.Status, "code", e.Code)
 	}
-	body := map[string]any{"code": e.Code, "message": e.Message}
-	if e.Details != nil {
-		body["details"] = e.Details
-	}
-	write(w, e.Status, map[string]any{"success": false, "error": body})
+	write(w, e.Status, failBody{Error: failError{Code: e.Code, Details: e.Details, Message: e.Message}})
 }

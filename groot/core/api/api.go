@@ -33,15 +33,30 @@ const MaxBodyBytes = 1 << 20
 
 // OK writes a success envelope.
 func OK(w http.ResponseWriter, status int, data any) {
-	write(w, status, map[string]any{"success": true, "data": data})
+	write(w, status, okBody{Data: data, Success: true})
+}
+
+// The envelopes as structs: encoding one costs less than a map, and the
+// keys stay in the order a map's sorted keys had.
+type okBody struct {
+	Data    any  `json:"data"`
+	Success bool `json:"success"`
+}
+
+type failBody struct {
+	Error   failError `json:"error"`
+	Success bool      `json:"success"`
+}
+
+type failError struct {
+	Code    string `json:"code"`
+	Details any    `json:"details,omitempty"`
+	Message string `json:"message"`
 }
 
 // Fail writes an error envelope (groot's fail()).
 func Fail(w http.ResponseWriter, status int, code, message string) {
-	write(w, status, map[string]any{
-		"success": false,
-		"error":   map[string]string{"code": code, "message": message},
-	})
+	write(w, status, failBody{Error: failError{Code: code, Message: message}})
 }
 
 func write(w http.ResponseWriter, status int, v any) {
@@ -109,13 +124,20 @@ func Raw(w http.ResponseWriter, status int, v any) { write(w, status, v) }
 type Time struct{ time.Time }
 
 // JSTime formats t as Date.toISOString() does.
-func JSTime(t time.Time) string { return t.UTC().Format("2006-01-02T15:04:05.000Z") }
+func JSTime(t time.Time) string { return t.UTC().Format(jsTimeLayout) }
+
+const jsTimeLayout = "2006-01-02T15:04:05.000Z"
 
 // MillisTime is the Time of a Unix-milliseconds column.
 func MillisTime(ms int64) Time { return Time{time.UnixMilli(ms).UTC()} }
 
 // MarshalJSON encodes t as Date.toISOString() does.
-func (t Time) MarshalJSON() ([]byte, error) { return []byte(`"` + JSTime(t.Time) + `"`), nil }
+func (t Time) MarshalJSON() ([]byte, error) {
+	b := make([]byte, 0, 32)
+	b = append(b, '"')
+	b = t.UTC().AppendFormat(b, jsTimeLayout)
+	return append(b, '"'), nil
+}
 
 // UnmarshalJSON reads any RFC 3339 time.
 func (t *Time) UnmarshalJSON(b []byte) error { return t.Time.UnmarshalJSON(b) }
