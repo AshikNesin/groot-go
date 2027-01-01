@@ -52,7 +52,7 @@ Faster where the cost grew with the data, and the bugs that a search for unstate
 - Each package has an `invariants_test.go`: the rules the code relies on, each checked over its whole domain where that is finite, and by generated inputs or fuzzing where it is not. A `TestFixed_` test is a rule that did not hold.
 - Each bug fixed in earlier releases has a property test (`.groot/regressions_test.go`, `groot/core/sqlitedb/regressions_test.go`).
 
-**Known differences, kept** (each has a `TestKnownDifference_` test)
+**Known differences, kept** (the first three have a `TestKnownDifference_` test)
 
 - `/mcp` echoes a lone surrogate escape (`"\ud800"`) as U+FFFD.
 - `Local` cannot hold a file and a folder of one name; `Memory` can.
