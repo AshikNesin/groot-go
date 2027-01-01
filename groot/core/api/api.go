@@ -91,6 +91,9 @@ func Decode(r *http.Request, out any) error {
 	if err := dec.Decode(out); err != nil {
 		return fmt.Errorf("body is not valid JSON for this request: %w", err)
 	}
+	if _, err := dec.Token(); err != io.EOF {
+		return errors.New("body is not valid JSON for this request: more than one value")
+	}
 	return nil
 }
 
@@ -124,9 +127,34 @@ func Raw(w http.ResponseWriter, status int, v any) { write(w, status, v) }
 type Time struct{ time.Time }
 
 // JSTime formats t as Date.toISOString() does.
-func JSTime(t time.Time) string { return t.UTC().Format(jsTimeLayout) }
+func JSTime(t time.Time) string { return string(appendJSTime(make([]byte, 0, 27), t)) }
 
-const jsTimeLayout = "2006-01-02T15:04:05.000Z"
+// appendJSTime appends t as Date.toISOString() prints it:
+// "2026-01-02T03:04:05.000Z", and a year outside 0 to 9999 with a sign and
+// six digits ("+010000-…", "-000001-…"). The digits are written one by
+// one: a list of todos encodes two or three of these per row, and
+// time.AppendFormat parses its layout each time.
+func appendJSTime(b []byte, t time.Time) []byte {
+	u := t.UTC()
+	year, month, day := u.Date()
+	switch {
+	case year < 0:
+		b = append(b, '-', byte('0'+(-year)/100000%10), byte('0'+(-year)/10000%10))
+		year = -year
+	case year > 9999:
+		b = append(b, '+', byte('0'+year/100000%10), byte('0'+year/10000%10))
+	}
+	hour, minute, sec := u.Clock()
+	ms := u.Nanosecond() / 1e6
+	return append(b,
+		byte('0'+year/1000%10), byte('0'+year/100%10), byte('0'+year/10%10), byte('0'+year%10), '-',
+		byte('0'+int(month)/10), byte('0'+int(month)%10), '-',
+		byte('0'+day/10), byte('0'+day%10), 'T',
+		byte('0'+hour/10), byte('0'+hour%10), ':',
+		byte('0'+minute/10), byte('0'+minute%10), ':',
+		byte('0'+sec/10), byte('0'+sec%10), '.',
+		byte('0'+ms/100), byte('0'+ms/10%10), byte('0'+ms%10), 'Z')
+}
 
 // MillisTime is the Time of a Unix-milliseconds column.
 func MillisTime(ms int64) Time { return Time{time.UnixMilli(ms).UTC()} }
@@ -135,7 +163,7 @@ func MillisTime(ms int64) Time { return Time{time.UnixMilli(ms).UTC()} }
 func (t Time) MarshalJSON() ([]byte, error) {
 	b := make([]byte, 0, 32)
 	b = append(b, '"')
-	b = t.UTC().AppendFormat(b, jsTimeLayout)
+	b = appendJSTime(b, t.Time)
 	return append(b, '"'), nil
 }
 

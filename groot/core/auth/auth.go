@@ -243,20 +243,7 @@ func (s *Service) UserByID(ctx context.Context, id int64) (User, error) {
 
 // ListUsers returns every account, oldest first.
 func (s *Service) ListUsers(ctx context.Context) ([]User, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT `+userColumns+` FROM users ORDER BY id`)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	users := []User{}
-	for rows.Next() {
-		u, err := scanUser(rows)
-		if err != nil {
-			return nil, err
-		}
-		users = append(users, u)
-	}
-	return users, rows.Err()
+	return sqlitedb.Collect(scanUser)(s.db.QueryContext(ctx, `SELECT `+userColumns+` FROM users ORDER BY id`))
 }
 
 // StartSession signs u in: mints its token for the account's current

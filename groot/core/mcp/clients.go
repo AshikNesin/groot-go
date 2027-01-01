@@ -89,8 +89,9 @@ func redirectURIMatches(registered []string, requested string) bool {
 		}
 	}
 	want, err := url.Parse(requested)
-	if err != nil || strings.ToLower(want.Scheme) != "http" || !isLoopbackHost(want.Hostname()) {
-		return false
+	if err != nil || strings.ToLower(want.Scheme) != "http" || !isLoopbackHost(want.Hostname()) ||
+		want.User != nil || want.Fragment != "" || strings.Contains(requested, "#") {
+		return false // only the port may differ: no credentials, no fragment
 	}
 	for _, r := range registered {
 		have, err := url.Parse(r)

@@ -8,6 +8,7 @@ import (
 
 	"github.com/ashiknesin/groot-go/groot/core/api"
 	"github.com/ashiknesin/groot-go/groot/core/auth"
+	"github.com/ashiknesin/groot-go/groot/core/sqlitedb"
 )
 
 // touchInterval: last_used_at is refreshed at most this often, so a busy
@@ -58,21 +59,8 @@ func nullPtr(n sql.NullInt64) *int64 {
 
 // ListAPIKeys returns userID's keys, newest first.
 func (s *Service) ListAPIKeys(ctx context.Context, userID int64) ([]APIKey, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT `+apiKeyColumns+` FROM api_keys WHERE user_id = ?
-		ORDER BY created_at DESC, id DESC`, userID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	keys := []APIKey{}
-	for rows.Next() {
-		k, err := scanAPIKey(rows)
-		if err != nil {
-			return nil, err
-		}
-		keys = append(keys, k)
-	}
-	return keys, rows.Err()
+	return sqlitedb.Collect(scanAPIKey)(s.db.QueryContext(ctx, `SELECT `+apiKeyColumns+` FROM api_keys WHERE user_id = ?
+		ORDER BY created_at DESC, id DESC`, userID))
 }
 
 // CreateAPIKey makes a key for userID; expiresInDays nil or 0 never

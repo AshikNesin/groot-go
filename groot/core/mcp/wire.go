@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io"
 	"math"
+	"sort"
 	"strconv"
 	"strings"
 )
@@ -53,17 +54,6 @@ func (o obj) set(k string, v any) obj {
 	return append(o, member{k, v})
 }
 
-// without returns a copy of o without key k.
-func (o obj) without(k string) obj {
-	out := make(obj, 0, len(o))
-	for _, m := range o {
-		if m.k != k {
-			out = append(out, m)
-		}
-	}
-	return out
-}
-
 func (o obj) MarshalJSON() ([]byte, error) { return encode(o), nil }
 
 // decodeJSON parses one JSON document, keeping object key order and
@@ -92,6 +82,7 @@ func decodeValue(dec *json.Decoder) (any, error) {
 		switch t {
 		case '{':
 			o := obj{}
+			var seen map[string]int // key → its place in o, once o is big enough to need it
 			for dec.More() {
 				kt, err := dec.Token()
 				if err != nil {
@@ -102,12 +93,29 @@ func decodeValue(dec *json.Decoder) (any, error) {
 				if err != nil {
 					return nil, err
 				}
-				o = o.set(k, v)
+				// obj.set looks through every member, which over a large
+				// object is quadratic: past a few keys, look k up instead.
+				if seen == nil && len(o) < 16 {
+					o = o.set(k, v)
+					continue
+				}
+				if seen == nil {
+					seen = make(map[string]int, 2*len(o))
+					for i, m := range o {
+						seen[m.k] = i
+					}
+				}
+				if i, ok := seen[k]; ok {
+					o[i].v = v
+				} else {
+					seen[k] = len(o)
+					o = append(o, member{k, v})
+				}
 			}
 			if _, err := dec.Token(); err != nil {
 				return nil, err
 			}
-			return o, nil
+			return jsKeyOrder(o), nil
 		case '[':
 			a := []any{}
 			for dec.More() {
@@ -126,6 +134,45 @@ func decodeValue(dec *json.Decoder) (any, error) {
 	default:
 		return t, nil
 	}
+}
+
+// jsKeyOrder puts o's members in the order a JavaScript object lists
+// them: the keys that are array indexes ("0" to "4294967294", written
+// without a sign or leading zeros) first, by value, then the rest as
+// written. It sorts in place; an object with no such key is left alone.
+func jsKeyOrder(o obj) obj {
+	index := func(k string) (uint64, bool) {
+		if k == "" || len(k) > 10 || (k[0] == '0' && len(k) > 1) {
+			return 0, false
+		}
+		var n uint64
+		for i := 0; i < len(k); i++ {
+			if k[i] < '0' || k[i] > '9' {
+				return 0, false
+			}
+			n = n*10 + uint64(k[i]-'0')
+		}
+		return n, n <= 4294967294
+	}
+	any := false
+	for _, m := range o {
+		if _, ok := index(m.k); ok {
+			any = true
+			break
+		}
+	}
+	if !any {
+		return o
+	}
+	sort.SliceStable(o, func(i, j int) bool {
+		a, aok := index(o[i].k)
+		b, bok := index(o[j].k)
+		if aok && bok {
+			return a < b
+		}
+		return aok && !bok
+	})
+	return o
 }
 
 // encode writes v as JSON.stringify would.
@@ -252,7 +299,7 @@ func jsNumber(f float64) string {
 	case f == 0:
 		return "0"
 	}
-	if a := math.Abs(f); a >= 1e-7 && a < 1e21 {
+	if a := math.Abs(f); a >= 1e-6 && a < 1e21 {
 		return strconv.FormatFloat(f, 'f', -1, 64)
 	}
 	s := strconv.FormatFloat(f, 'e', -1, 64) // 1e+21, 1.5e-07

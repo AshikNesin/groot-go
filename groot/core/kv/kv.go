@@ -137,6 +137,23 @@ func (s *Store) Claim(ctx context.Context, key string, interval time.Duration) (
 	return n == 1, nil
 }
 
+// prefixRange is the condition, and its arguments, that holds for the keys
+// that start with p: the range from p up to the first key after every
+// such key. Keys compare byte by byte, so the primary key's index finds
+// the range without reading the rest of the table. Case-sensitive, and %
+// and _ are ordinary characters (not LIKE).
+func prefixRange(p string) (string, []any) {
+	end := []byte(p)
+	for len(end) > 0 && end[len(end)-1] == 0xff {
+		end = end[:len(end)-1]
+	}
+	if len(end) == 0 {
+		return `key >= ?`, []any{p}
+	}
+	end[len(end)-1]++
+	return `key >= ? AND key < ?`, []any{p, string(end)}
+}
+
 // Entry is one key and its raw JSON value.
 type Entry struct {
 	Key   string
@@ -146,9 +163,9 @@ type Entry struct {
 // List returns every live entry whose key starts with prefix (keys
 // without the namespace), in key order.
 func (s *Store) List(ctx context.Context, prefix string) ([]Entry, error) {
-	p := s.ns + prefix
+	within, args := prefixRange(s.ns + prefix)
 	rows, err := s.db.QueryContext(ctx, `SELECT key, value FROM kv
-		WHERE substr(key, 1, length(?)) = ? AND `+live+` ORDER BY key`, p, p, s.nowMs())
+		WHERE `+within+` AND `+live+` ORDER BY key`, append(args, s.nowMs())...)
 	if err != nil {
 		return nil, err
 	}
@@ -167,8 +184,8 @@ func (s *Store) List(ctx context.Context, prefix string) ([]Entry, error) {
 // Clear deletes every entry whose key starts with prefix and returns how
 // many. Case-sensitive (not LIKE).
 func (s *Store) Clear(ctx context.Context, prefix string) (int64, error) {
-	p := s.ns + prefix
-	res, err := s.db.ExecContext(ctx, `DELETE FROM kv WHERE substr(key, 1, length(?)) = ?`, p, p)
+	within, args := prefixRange(s.ns + prefix)
+	res, err := s.db.ExecContext(ctx, `DELETE FROM kv WHERE `+within, args...)
 	if err != nil {
 		return 0, err
 	}

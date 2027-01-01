@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"math"
 	"strconv"
+	"unicode/utf8"
 )
 
 // The OTLP logs payload and its two encodings, as groot's exporters send
@@ -106,7 +107,13 @@ func appendTag(b []byte, field, wire int) []byte {
 	return binary.AppendUvarint(b, uint64(field<<3|wire))
 }
 
+// appendString writes a string field. It must be UTF-8: a decoder that
+// checks refuses the whole request otherwise, so each byte that is not
+// becomes U+FFFD, as in the JSON encoding.
 func appendString(b []byte, field int, s string) []byte {
+	if !utf8.ValidString(s) {
+		s = string([]rune(s))
+	}
 	b = appendTag(b, field, wireBytes)
 	b = binary.AppendUvarint(b, uint64(len(s)))
 	return append(b, s...)

@@ -59,6 +59,9 @@ func (m *Memory) Put(_ context.Context, key string, body io.Reader, contentType 
 
 // Open returns a reader over a copy of the object's bytes.
 func (m *Memory) Open(_ context.Context, key string) (io.ReadCloser, Object, error) {
+	if err := checkKey(key); err != nil {
+		return nil, Object{}, err
+	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	e, ok := m.objects[key]
@@ -70,6 +73,9 @@ func (m *Memory) Open(_ context.Context, key string) (io.ReadCloser, Object, err
 
 // Head describes the object at key.
 func (m *Memory) Head(_ context.Context, key string) (Object, error) {
+	if err := checkKey(key); err != nil {
+		return Object{}, err
+	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	e, ok := m.objects[key]
@@ -84,6 +90,9 @@ func (m *Memory) Delete(_ context.Context, keys []string) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	for _, k := range keys {
+		if err := checkKey(k); err != nil {
+			return err // as Local does: the keys before it are deleted
+		}
 		delete(m.objects, k)
 	}
 	return nil
@@ -111,6 +120,9 @@ func (m *Memory) List(_ context.Context, opts ListOptions) (ListResult, error) {
 // Copy replaces `to` with `from`'s bytes and content type.
 func (m *Memory) Copy(_ context.Context, from, to string) error {
 	if err := checkKey(to); err != nil {
+		return err
+	}
+	if err := checkKey(from); err != nil {
 		return err
 	}
 	m.mu.Lock()

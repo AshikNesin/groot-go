@@ -572,6 +572,9 @@ func asToolResult(out any) toolResult {
 	var r *ToolResult
 	switch v := out.(type) {
 	case *ToolResult:
+		if v == nil {
+			v = &ToolResult{} // a handler's nil result is an empty one
+		}
 		r = v
 	case ToolResult:
 		r = &v

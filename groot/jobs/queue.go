@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/ashiknesin/groot-go/groot/core/api"
+	"github.com/ashiknesin/groot-go/groot/core/sqlitedb"
 )
 
 // The queue API (groot's queue.ts and queries.ts). Every job write is a
@@ -284,20 +285,7 @@ func (q *Queue) PurgeState(ctx context.Context, state string) (int, error) {
 
 // Schedules returns every schedule, by name.
 func (q *Queue) Schedules(ctx context.Context) ([]Schedule, error) {
-	rows, err := q.db.QueryContext(ctx, `SELECT `+scheduleColumns+` FROM job_schedules ORDER BY name ASC`)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	out := []Schedule{}
-	for rows.Next() {
-		s, err := scanSchedule(rows)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, s)
-	}
-	return out, rows.Err()
+	return sqlitedb.Collect(scanSchedule)(q.db.QueryContext(ctx, `SELECT `+scheduleColumns+` FROM job_schedules ORDER BY name ASC`))
 }
 
 // Logs returns a job's log rows with an id above afterID (0: from the

@@ -158,14 +158,37 @@ func check(v any, present bool, schema obj, path []any) []issue {
 	return checkValue(v, t, schema, path)
 }
 
+func jsInfinity(f float64) string {
+	if f < 0 {
+		return "-Infinity"
+	}
+	return "Infinity"
+}
+
+// isMultipleOf is zod's multipleOf check (its floatSafeRemainder, zod
+// 4.6.7): the quotient must be within a few rounding errors of a whole
+// number, so 0.3 is a multiple of 0.1 though 0.3 % 0.1 is not 0 in
+// floating point.
+func isMultipleOf(v, step float64) bool {
+	ratio := v / step
+	rounded := math.Floor(ratio + 0.5) // JavaScript's Math.round
+	const epsilon = 1.0 / (1 << 52)    // Number.EPSILON
+	return math.Abs(ratio-rounded) < 4*epsilon*math.Max(math.Abs(ratio), 1)
+}
+
 // checkValue runs the checks of a value whose type is right.
 func checkValue(v any, t string, schema obj, path []any) []issue {
 	var out []issue
 	switch x := v.(type) {
 	case json.Number:
 		f, _ := x.Float64()
+		if math.IsInf(f, 0) {
+			// 1e999 is JSON, and JSON.parse reads it as Infinity, which
+			// zod takes for no number at all.
+			return []issue{at(path, "Invalid input: expected number, received "+jsInfinity(f))}
+		}
 		if t == "integer" {
-			if f != math.Trunc(f) || math.IsInf(f, 0) {
+			if f != math.Trunc(f) {
 				return []issue{at(path, "Invalid input: expected int, received number")}
 			}
 			if f > maxSafeInteger {
@@ -187,7 +210,7 @@ func checkValue(v any, t string, schema obj, path []any) []issue {
 		if n, ok := num(schema, "exclusiveMaximum"); ok && f >= n {
 			out = append(out, at(path, "Too big: expected number to be <"+jsNumber(n)))
 		}
-		if n, ok := num(schema, "multipleOf"); ok && n != 0 && math.Mod(f, n) != 0 {
+		if n, ok := num(schema, "multipleOf"); ok && n != 0 && !isMultipleOf(f, n) {
 			out = append(out, at(path, "Invalid number: must be a multiple of "+jsNumber(n)))
 		}
 	case string:
@@ -206,6 +229,10 @@ func checkValue(v any, t string, schema obj, path []any) []issue {
 			}
 		}
 	case []any:
+		// zod stops at an array that is too long: its items go unchecked.
+		if n, ok := num(schema, "maxItems"); ok && float64(len(x)) > n {
+			return []issue{at(path, "Too big: expected array to have <="+jsNumber(n)+" items")}
+		}
 		if items, ok := schema.get("items"); ok {
 			if io, ok := items.(obj); ok {
 				for i, el := range x {
@@ -215,9 +242,6 @@ func checkValue(v any, t string, schema obj, path []any) []issue {
 		}
 		if n, ok := num(schema, "minItems"); ok && float64(len(x)) < n {
 			out = append(out, at(path, "Too small: expected array to have >="+jsNumber(n)+" items"))
-		}
-		if n, ok := num(schema, "maxItems"); ok && float64(len(x)) > n {
-			out = append(out, at(path, "Too big: expected array to have <="+jsNumber(n)+" items"))
 		}
 	case obj:
 		out = checkObject(x, schema, path)

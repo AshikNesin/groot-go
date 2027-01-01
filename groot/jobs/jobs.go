@@ -41,6 +41,7 @@ import (
 
 	"github.com/ashiknesin/groot-go/groot/core/config"
 	"github.com/ashiknesin/groot-go/groot/core/kv"
+	"github.com/ashiknesin/groot-go/groot/core/sqlitedb"
 )
 
 // Job is one row of the jobs table. It marshals to groot's wire Job.
@@ -163,6 +164,8 @@ type Queue struct {
 	poller   *poller
 
 	nextHousekeeping time.Time // when this process next asks for the slot
+
+	stmts sqlitedb.Stmts // the claim's statements, which run on every tick, kept prepared
 }
 
 // New returns a queue.

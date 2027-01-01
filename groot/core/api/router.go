@@ -137,7 +137,12 @@ func Parse(r *http.Request, out any) error {
 	}
 	raw, err := io.ReadAll(io.LimitReader(r.Body, MaxBodyBytes+1))
 	var tooBig *http.MaxBytesError
-	if len(raw) > MaxBodyBytes || errors.As(err, &tooBig) {
+	if errors.As(err, &tooBig) {
+		// The server's limit (its BodyLimitBytes), found while reading a
+		// body sent without a length: the message it gives one sent with.
+		return NewError(http.StatusRequestEntityTooLarge, CodePayloadTooLarge, "Request body too large")
+	}
+	if len(raw) > MaxBodyBytes {
 		return NewError(http.StatusRequestEntityTooLarge, CodePayloadTooLarge, ErrBodyTooLarge.Error())
 	}
 	if err != nil {
@@ -147,12 +152,22 @@ func Parse(r *http.Request, out any) error {
 		if err := json.Unmarshal(raw, out); err != nil {
 			var typeErr *json.UnmarshalTypeError
 			if errors.As(err, &typeErr) && typeErr.Field != "" {
-				return Invalid(typeErr.Field, "Invalid input: expected "+jsonKind(typeErr.Type.Kind().String())+", received "+typeErr.Value)
+				return Invalid(typeErr.Field, "Invalid input: expected "+jsonKind(typeErr.Type.Kind().String())+", received "+receivedType(typeErr.Value))
 			}
 			return Validation("Invalid JSON body", nil)
 		}
 	}
 	return validate(out)
+}
+
+// receivedType is the JavaScript name of the JSON type encoding/json
+// reports it read: "bool" is "boolean", "number 1.5" is "number".
+func receivedType(v string) string {
+	v, _, _ = strings.Cut(v, " ")
+	if v == "bool" {
+		return "boolean"
+	}
+	return v
 }
 
 func jsonKind(k string) string {
