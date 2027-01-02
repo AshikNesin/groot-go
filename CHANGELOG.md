@@ -3,6 +3,12 @@
 `go run ./.groot sync` shows the sections between a project's version and the
 one it syncs to. Each `## x.y.z` heading matches `.groot/VERSION`.
 
+## 0.3.4
+
+- A job claim reads only its own names' jobs. Migration 008 replaces `jobs_claim_idx` with one led by the name: a worker whose names were rare among 100,000 due jobs of other names read all of them (14 ms a claim, now 1.4 ms for 10 jobs over 10 priorities, 0.14 ms over one). A worker with more than 100 handlers claims the old way.
+- Migrations: when several processes start at once, a file that can run twice (008 drops an index and creates it) is applied by one of them only. The file's record is written first, in its own transaction.
+- `/mcp` client registration refuses a redirect URI that ends in a bare `#`, as it refuses one with a fragment.
+
 ## 0.3.3
 
 Faster where the cost grew with the data, and the bugs that a search for unstated rules turned up.

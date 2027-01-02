@@ -150,8 +150,12 @@ func Migrate(db *sql.DB, m Migrations) ([]string, error) {
 		if err != nil {
 			return ran, err
 		}
-		if err := run(db, f, string(body), recordSQL); err != nil {
+		applied, err := run(db, f, string(body), recordSQL)
+		if err != nil {
 			return ran, err
+		}
+		if !applied {
+			continue
 		}
 		slog.Info("db: applied migration", "file", f.name)
 		ran = append(ran, f.name)
@@ -198,17 +202,24 @@ func migrationFiles(m Migrations) ([]migrationFile, error) {
 	return files, nil
 }
 
-func run(db *sql.DB, f migrationFile, body, recordSQL string) error {
+func run(db *sql.DB, f migrationFile, body, recordSQL string) (applied bool, err error) {
 	tx, err := db.Begin()
 	if err != nil {
-		return err
+		return false, err
 	}
 	defer tx.Rollback() //nolint:errcheck // a no-op after Commit
+	// The record goes first. It takes the write lock, and when the row is
+	// already there another process applied the file since this one read
+	// the table: a file that can run twice (DROP INDEX, then CREATE) would.
+	res, err := tx.Exec(recordSQL, f.number, f.name)
+	if err != nil {
+		return false, fmt.Errorf("record %s: %w", f.name, err)
+	}
+	if n, err := res.RowsAffected(); err == nil && n == 0 {
+		return false, nil
+	}
 	if _, err := tx.Exec(body); err != nil {
-		return fmt.Errorf("migration %s: %w", f.name, err)
+		return false, fmt.Errorf("migration %s: %w", f.name, err)
 	}
-	if _, err := tx.Exec(recordSQL, f.number, f.name); err != nil {
-		return fmt.Errorf("record %s: %w", f.name, err)
-	}
-	return tx.Commit()
+	return true, tx.Commit()
 }
