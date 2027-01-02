@@ -4,6 +4,8 @@
 FROM node:22-alpine AS ui
 WORKDIR /src/web
 RUN corepack enable
+# As in groot.mk: pnpm must not add itself to the frozen lockfile.
+ENV pnpm_config_pm_on_fail=ignore
 COPY web/package.json web/pnpm-lock.yaml web/pnpm-workspace.yaml ./
 RUN pnpm install --frozen-lockfile
 COPY web/ ./

@@ -11,4 +11,5 @@ Applied by `schema.Migrate` in numeric order and recorded in
 | 004    | groot/jobs |
 | 005    | groot/core/storage (reserved; storage keeps no rows) |
 | 006    | groot/core/settings (reserved; settings live in kv) |
-| 007+   | next free |
+| 007    | groot/jobs: the index a claim reads waiting jobs through |
+| 008+   | next free |

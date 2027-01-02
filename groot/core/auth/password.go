@@ -18,6 +18,9 @@ const passwordAlgorithm = "pbkdf2-sha256"
 
 // HashPassword hashes password with iterations rounds of PBKDF2-SHA256.
 func HashPassword(password string, iterations int) (string, error) {
+	if iterations < 1 {
+		return "", fmt.Errorf("auth: %d password iterations: need at least 1", iterations)
+	}
 	salt := make([]byte, 16)
 	if _, err := rand.Read(salt); err != nil {
 		return "", err
@@ -44,7 +47,9 @@ func VerifyPassword(password, stored string) bool {
 	enc := base64.RawURLEncoding
 	salt, err1 := enc.DecodeString(parts[2])
 	want, err2 := enc.DecodeString(parts[3])
-	if err1 != nil || err2 != nil || len(want) == 0 {
+	// The hash is 32 bytes. A shorter one would be compared over its own
+	// length: the first byte alone matches one password in 256.
+	if err1 != nil || err2 != nil || len(want) != 32 {
 		return false
 	}
 	got, err := pbkdf2.Key(sha256.New, password, salt, iter, len(want))

@@ -2,6 +2,7 @@ package jobs
 
 import (
 	"fmt"
+	"math/bits"
 	"strconv"
 	"strings"
 	"time"
@@ -205,6 +206,9 @@ func parseField(f, name string, lo, hi int, names map[string]int) (uint64, error
 		}
 		for v := from; v <= to; v += step {
 			bits |= 1 << v
+			if step > to-v {
+				break // v + step would pass to, or overflow
+			}
 		}
 	}
 	return bits, nil
@@ -239,7 +243,13 @@ const cronHorizon = 30
 
 // Next returns the first time after from (strictly) that the expression
 // matches, in from's location, and false when it never fires.
+//
+// When clocks go back an hour repeats. An expression that names one time
+// of day ("0 1 * * *") fires in its first pass only; any other ("0 * * * *",
+// "*/20 1 * * *") fires in both, so an hourly job keeps firing every
+// hour. That is what croner, groot's cron library, does.
 func (c *Cron) Next(from time.Time) (time.Time, bool) {
+	oneTimeOfDay := bits.OnesCount64(c.sec) == 1 && bits.OnesCount64(c.min) == 1 && bits.OnesCount64(c.hour) == 1
 	loc := from.Location()
 	t := from.Truncate(time.Second).Add(time.Second)
 	limit := from.AddDate(cronHorizon, 0, 0)
@@ -259,12 +269,16 @@ func (c *Cron) Next(from time.Time) (time.Time, bool) {
 			t = advance(time.Date(y, mo+1, 1, 0, 0, 0, 0, loc), 24*time.Hour)
 		case !c.dayMatches(y, mo, d):
 			t = advance(time.Date(y, mo, d+1, 0, 0, 0, 0, loc), time.Hour)
-		case !has(c.hour, h):
-			t = advance(time.Date(y, mo, d, h+1, 0, 0, 0, loc), time.Hour)
+		// Within a day, step by elapsed time: rebuilding t from its wall
+		// clock would land in the first pass of a repeated hour again and
+		// skip the second. time.Date names the first pass, so a t it does
+		// not give back is in the second.
+		case !has(c.hour, h), oneTimeOfDay && !time.Date(y, mo, d, h, mi, s, 0, loc).Equal(t):
+			t = t.Add(time.Duration(3600-60*mi-s) * time.Second)
 		case !has(c.min, mi):
-			t = advance(time.Date(y, mo, d, h, mi+1, 0, 0, loc), time.Minute)
+			t = t.Add(time.Duration(60-s) * time.Second)
 		case !has(c.sec, s):
-			t = advance(time.Date(y, mo, d, h, mi, s+1, 0, loc), time.Second)
+			t = t.Add(time.Second)
 		default:
 			return t, true
 		}

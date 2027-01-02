@@ -16,11 +16,6 @@ import (
 	"strings"
 )
 
-type goModule struct {
-	Path    string
-	Version string
-}
-
 type goModFile struct {
 	Module  struct{ Path string }
 	Go      string

@@ -441,7 +441,12 @@ func (c *Client) GenerateObject(ctx context.Context, req ObjectRequest, out any)
 	if problems := validate(parsed, value, ""); len(problems) > 0 {
 		return fmt.Errorf("AI output failed schema validation: %s", strings.Join(problems, "; "))
 	}
-	return json.Unmarshal(raw, out)
+	// A schema does not know a Go field's width or sign: 300 is an
+	// integer, and does not fit an int8.
+	if err := json.Unmarshal(raw, out); err != nil {
+		return fmt.Errorf("AI output failed schema validation: it does not fit the Go type: %w", err)
+	}
+	return nil
 }
 
 // structuredOutput is the first tool call's arguments (the named one

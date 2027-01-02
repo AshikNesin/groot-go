@@ -66,10 +66,24 @@ func (l *Local) head(key string) (Object, error) {
 // Head describes the file at key.
 func (l *Local) Head(_ context.Context, key string) (Object, error) { return l.head(key) }
 
+// tempName is where key's bytes are written first: a hidden name beside
+// it (isTempName), short whatever key's own length, which no object can
+// have and List never shows.
 func tempName(key string) string {
 	var b [8]byte
 	_, _ = rand.Read(b[:])
-	return key + "." + hex.EncodeToString(b[:]) + ".tmp"
+	return path.Join(path.Dir(key), "."+hex.EncodeToString(b[:])+".tmp")
+}
+
+// nameTaken turns the file system's refusal to keep a file and a folder
+// under one name into ErrNameTaken.
+func nameTaken(key string, err error) error {
+	for _, e := range []error{syscall.ENOTDIR, syscall.EEXIST, syscall.EISDIR, syscall.ENOTEMPTY} {
+		if errors.Is(err, e) {
+			return fmt.Errorf("%w: %s", ErrNameTaken, key)
+		}
+	}
+	return err
 }
 
 // writeFile writes body beside key, then renames it over key: an
@@ -77,7 +91,7 @@ func tempName(key string) string {
 func (l *Local) writeFile(key string, body io.Reader) error {
 	if dir := path.Dir(key); dir != "." {
 		if err := l.root.MkdirAll(dir, 0o755); err != nil {
-			return err
+			return nameTaken(key, err)
 		}
 	}
 	temp := tempName(key)
@@ -90,7 +104,7 @@ func (l *Local) writeFile(key string, body io.Reader) error {
 		err = cerr
 	}
 	if err == nil {
-		err = l.root.Rename(temp, key)
+		err = nameTaken(key, l.root.Rename(temp, key))
 	}
 	if err != nil {
 		_ = l.root.Remove(temp)

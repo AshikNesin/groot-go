@@ -2,7 +2,6 @@ package app
 
 import (
 	"context"
-	"time"
 
 	"github.com/ashiknesin/groot-go/groot/jobs"
 )
@@ -34,7 +33,17 @@ func registerTodoJobs(q *jobs.Queue, todos *Todos) {
 		if data.DaysToKeep != nil {
 			days = *data.DaysToKeep
 		}
-		cutoff := todos.Now().Add(-time.Duration(days) * 24 * time.Hour).UnixMilli()
+		// In milliseconds: as a time.Duration, 106,752 days overflows and
+		// turns the cutoff into a time in the future, which deletes every
+		// completed todo. More days than have passed since 1970 keeps all.
+		// Fewer than none deletes all that are completed, as none does.
+		days = max(days, 0)
+		const dayMs = 24 * 60 * 60 * 1000
+		now := todos.Now().UnixMilli()
+		cutoff := int64(0)
+		if int64(days) <= now/dayMs {
+			cutoff = now - int64(days)*dayMs
+		}
 		res, err := todos.DB.ExecContext(ctx, `DELETE FROM todos WHERE completed = 1 AND completed_at < ?`, cutoff)
 		if err != nil {
 			return err

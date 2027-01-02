@@ -82,7 +82,7 @@ func TestRedaction(t *testing.T) {
 		slog.Int("otp", 123456),
 	)
 	want := `{"level":"info","time":"2026-01-02T03:04:05.678Z","Password":"[REDACTED]","note":"token [vault:stripe]",` +
-		`"login":{"password":"[REDACTED]","user":"ann"},"headers":{"accept":"*/*","authorization":"[REDACTED]"},"otp":123456,"msg":"key [vault:stripe] used"}` + "\n"
+		`"login":{"password":"[REDACTED]","user":"ann"},"headers":{"accept":"*/*","authorization":"[REDACTED]"},"otp":"[REDACTED]","msg":"key [vault:stripe] used"}` + "\n"
 	if out.String() != want {
 		t.Fatalf("got  %s\nwant %s", out.String(), want)
 	}

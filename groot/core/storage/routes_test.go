@@ -30,7 +30,6 @@ type harness struct {
 	srv     *httptest.Server
 	adapter Adapter
 	token   string
-	base    string // the temp dir holding the uploads root (Local)
 }
 
 type setup struct {

@@ -28,14 +28,21 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	"github.com/ashiknesin/groot-go/groot/core/api"
 )
 
 // ErrNotFound is returned (wrapped) for a key that holds no object.
 var ErrNotFound = errors.New("storage: object not found")
 
+// ErrNameTaken is returned (wrapped) by an adapter that keeps objects as
+// files, when a key needs a folder where a file is or a file where a
+// folder is: "notes/a.txt" beside a file "notes". It is a 409.
+var ErrNameTaken error = api.Conflict("A file and a folder cannot have the same name")
+
 // ErrInvalidKey is returned (wrapped) for a key that is not a clean
-// "/"-separated path (see ValidKey).
-var ErrInvalidKey = errors.New("storage: invalid key")
+// "/"-separated path (see ValidKey). It is a 400, the one the routes give.
+var ErrInvalidKey error = api.BadRequest("Invalid file path")
 
 // MaxListLimit is the most entries one List page returns, and the default.
 const MaxListLimit = 1000
@@ -103,12 +110,27 @@ func ReadAll(ctx context.Context, a Adapter, key string) ([]byte, Object, error)
 }
 
 func isSegment(s string) bool {
-	return s != "" && s != "." && s != ".." && !strings.Contains(s, `\`)
+	return s != "" && s != "." && s != ".." && !strings.ContainsAny(s, "\\\x00") && !isTempName(s)
+}
+
+// isTempName reports whether s is a name Local gives a file while it is
+// being written: "." + 16 hex digits + ".tmp". No object may have one.
+func isTempName(s string) bool {
+	if len(s) != 21 || s[0] != '.' || s[17:] != ".tmp" {
+		return false
+	}
+	for _, c := range s[1:17] {
+		if !strings.ContainsRune("0123456789abcdef", c) {
+			return false
+		}
+	}
+	return true
 }
 
 // ValidKey reports whether key is a clean object path such as
 // "docs/report.pdf": no leading, trailing or doubled "/", no "." or ".."
-// segment and no "\".
+// segment, no "\" or NUL byte (no file system stores one), and no
+// segment that is the name of an upload in progress (isTempName).
 func ValidKey(key string) bool {
 	for _, seg := range strings.Split(key, "/") {
 		if !isSegment(seg) {

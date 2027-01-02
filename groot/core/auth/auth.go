@@ -206,27 +206,31 @@ func (s *Service) HasAnyUser(ctx context.Context) (bool, error) {
 // SetupFirstUser creates the first account, an admin; 403 once any
 // account exists. Two racing first-run requests cannot both succeed.
 func (s *Service) SetupFirstUser(ctx context.Context, in CreateUserInput) (User, error) {
-	closed := api.Forbidden("Setup is already complete. Sign in instead.")
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return User{}, err
 	}
 	defer tx.Rollback() //nolint:errcheck
+	// Take the write lock before reading. A transaction that reads first
+	// and writes later is refused at once (SQLITE_BUSY, whatever
+	// busy_timeout says) when another connection has written in between,
+	// and of several first-run requests all but one would get a 500.
+	// This changes no row; as a write, it waits its turn.
+	if _, err := tx.ExecContext(ctx, `UPDATE users SET id = id WHERE 0`); err != nil {
+		return User{}, err
+	}
 	var n int
 	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM users`).Scan(&n); err != nil {
 		return User{}, err
 	}
 	if n > 0 {
-		return User{}, closed
+		return User{}, api.Forbidden("Setup is already complete. Sign in instead.")
 	}
 	u, err := s.createUser(ctx, tx, in, true)
 	if err != nil {
 		return User{}, err
 	}
 	if err := tx.Commit(); err != nil {
-		if strings.Contains(err.Error(), "locked") || strings.Contains(err.Error(), "busy") {
-			return User{}, closed
-		}
 		return User{}, err
 	}
 	return u, nil
@@ -243,20 +247,7 @@ func (s *Service) UserByID(ctx context.Context, id int64) (User, error) {
 
 // ListUsers returns every account, oldest first.
 func (s *Service) ListUsers(ctx context.Context) ([]User, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT `+userColumns+` FROM users ORDER BY id`)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	users := []User{}
-	for rows.Next() {
-		u, err := scanUser(rows)
-		if err != nil {
-			return nil, err
-		}
-		users = append(users, u)
-	}
-	return users, rows.Err()
+	return sqlitedb.Collect(scanUser)(s.db.QueryContext(ctx, `SELECT `+userColumns+` FROM users ORDER BY id`))
 }
 
 // StartSession signs u in: mints its token for the account's current

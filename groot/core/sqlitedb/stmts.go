@@ -6,6 +6,33 @@ import (
 	"sync"
 )
 
+// Scanner is what a row scans from: a *sql.Row or *sql.Rows.
+type Scanner = interface{ Scan(dest ...any) error }
+
+// Collect returns the function that reads every row of a query with scan
+// and closes the rows, for the query's own results:
+//
+//	return sqlitedb.Collect(scanUser)(db.QueryContext(ctx, `SELECT …`))
+//
+// The slice is empty, not nil, when there are no rows, so it encodes as [].
+func Collect[T any](scan func(Scanner) (T, error)) func(*sql.Rows, error) ([]T, error) {
+	return func(rows *sql.Rows, err error) ([]T, error) {
+		if err != nil {
+			return nil, err
+		}
+		defer rows.Close()
+		out := []T{}
+		for rows.Next() {
+			v, err := scan(rows)
+			if err != nil {
+				return nil, err
+			}
+			out = append(out, v)
+		}
+		return out, rows.Err()
+	}
+}
+
 // Stmts keeps one prepared statement per query text, for the queries that
 // run on every request. Without it SQLite parses and plans the SQL again
 // on each call, which costs more than running a lookup by primary key.

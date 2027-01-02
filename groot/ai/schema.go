@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"reflect"
 	"strings"
 	"time"
@@ -33,8 +34,10 @@ func SchemaOf(v any) (json.RawMessage, error) {
 }
 
 var (
-	timeType = reflect.TypeOf(time.Time{})
-	rawType  = reflect.TypeOf(json.RawMessage{})
+	timeType      = reflect.TypeOf(time.Time{})
+	rawType       = reflect.TypeOf(json.RawMessage{})
+	numberType    = reflect.TypeOf(json.Number(""))
+	marshalerType = reflect.TypeOf((*json.Marshaler)(nil)).Elem()
 )
 
 func schemaFor(t reflect.Type, seen map[reflect.Type]bool) (map[string]any, error) {
@@ -46,6 +49,11 @@ func schemaFor(t reflect.Type, seen map[reflect.Type]bool) (map[string]any, erro
 		return map[string]any{"type": "string", "format": "date-time"}, nil
 	case t == rawType:
 		return map[string]any{}, nil
+	case t == numberType:
+		return map[string]any{"type": "number"}, nil
+	case t.Kind() == reflect.Slice && t.Elem().Kind() == reflect.Uint8 && !t.Elem().Implements(marshalerType):
+		// []byte, named or not: encoding/json reads and writes it as base64
+		return map[string]any{"type": "string", "contentEncoding": "base64"}, nil
 	}
 	switch t.Kind() {
 	case reflect.String:
@@ -120,6 +128,9 @@ func structFields(t reflect.Type, seen map[reflect.Type]bool, props map[string]a
 		if err != nil {
 			return fmt.Errorf("%s.%s: %w", t.Name(), f.Name, err)
 		}
+		if st, _ := s["type"].(string); strings.Contains(","+opts+",", ",string,") && (st == "integer" || st == "number" || st == "boolean") {
+			s = map[string]any{"type": "string"} // `json:",string"`: the value in quotes
+		}
 		if d := f.Tag.Get("description"); d != "" {
 			s["description"] = d
 		}
@@ -191,8 +202,21 @@ func validate(schema map[string]any, v any, path string) []string {
 				}
 			}
 		}
+		required := map[string]bool{}
+		if req, ok := schema["required"].([]any); ok {
+			for _, r := range req {
+				name, _ := r.(string)
+				required[name] = true
+			}
+		}
 		for k, item := range val {
 			if ps, ok := props[k].(map[string]any); ok {
+				// A model often writes null for a field it leaves out, and
+				// so does Go for a nil pointer: for an optional field, null
+				// is absent.
+				if item == nil && !required[k] {
+					continue
+				}
 				problems = append(problems, validate(ps, item, join(path, k))...)
 				continue
 			}
@@ -259,7 +283,7 @@ func matchesType(t string, v any) bool {
 		return ok
 	case "integer":
 		f, ok := v.(float64)
-		return ok && f == float64(int64(f))
+		return ok && f == math.Trunc(f) && !math.IsInf(f, 0)
 	}
 	return true
 }

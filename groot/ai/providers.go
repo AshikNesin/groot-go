@@ -615,7 +615,7 @@ func (c *Client) Embed(ctx context.Context, texts ...string) ([][]float64, error
 	defer res.Body.Close()
 	var body struct {
 		Data []struct {
-			Index     int       `json:"index"`
+			Index     *int      `json:"index"`
 			Embedding []float64 `json:"embedding"`
 		} `json:"data"`
 	}
@@ -623,9 +623,17 @@ func (c *Client) Embed(ctx context.Context, texts ...string) ([][]float64, error
 		return nil, fmt.Errorf("%s: decode embeddings: %w", target.provider, err)
 	}
 	out := make([][]float64, len(texts))
-	for _, d := range body.Data {
-		if d.Index >= 0 && d.Index < len(out) {
-			out[d.Index] = d.Embedding
+	for at, d := range body.Data {
+		if d.Index != nil {
+			at = *d.Index // without an index, the entries are in the texts' order
+		}
+		if at >= 0 && at < len(out) {
+			out[at] = d.Embedding
+		}
+	}
+	for i, v := range out {
+		if len(v) == 0 {
+			return nil, fmt.Errorf("%s: embeddings reply has no vector for text %d of %d", target.provider, i+1, len(texts))
 		}
 	}
 	return out, nil
