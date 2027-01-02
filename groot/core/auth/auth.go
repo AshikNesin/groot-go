@@ -206,27 +206,19 @@ func (s *Service) HasAnyUser(ctx context.Context) (bool, error) {
 // SetupFirstUser creates the first account, an admin; 403 once any
 // account exists. Two racing first-run requests cannot both succeed.
 func (s *Service) SetupFirstUser(ctx context.Context, in CreateUserInput) (User, error) {
-	// The transaction reads, then writes. When another connection commits
-	// in between, SQLite refuses the write at once (its snapshot is stale),
-	// whatever busy_timeout says: start again, and read what is there now.
-	for attempt := 0; ; attempt++ {
-		u, err := s.setupFirstUser(ctx, in)
-		if err == nil || attempt == 4 || !isBusy(err) {
-			return u, err
-		}
-	}
-}
-
-func isBusy(err error) bool {
-	return strings.Contains(err.Error(), "locked") || strings.Contains(err.Error(), "busy") || strings.Contains(err.Error(), "SQLITE_BUSY")
-}
-
-func (s *Service) setupFirstUser(ctx context.Context, in CreateUserInput) (User, error) {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return User{}, err
 	}
 	defer tx.Rollback() //nolint:errcheck
+	// Take the write lock before reading. A transaction that reads first
+	// and writes later is refused at once (SQLITE_BUSY, whatever
+	// busy_timeout says) when another connection has written in between,
+	// and of several first-run requests all but one would get a 500.
+	// This changes no row; as a write, it waits its turn.
+	if _, err := tx.ExecContext(ctx, `UPDATE users SET id = id WHERE 0`); err != nil {
+		return User{}, err
+	}
 	var n int
 	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM users`).Scan(&n); err != nil {
 		return User{}, err
