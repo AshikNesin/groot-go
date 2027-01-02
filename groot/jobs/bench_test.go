@@ -57,3 +57,30 @@ func BenchmarkClaim(b *testing.B) {
 		b.StartTimer()
 	}
 }
+
+// BenchmarkClaimRareName claims the 10 jobs of a name that is rare in the
+// backlog: the other 100,000 due jobs belong to names this worker does
+// not handle.
+func BenchmarkClaimRareName(b *testing.B) {
+	q, db := benchQueue(b, 100_000)
+	if _, err := db.Exec(`WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 10)
+		INSERT INTO jobs (id, name, state, priority, run_at, created_at)
+		SELECT printf('rare-%02d', i), 'rare', 'created', i % 10, ? + i, ? + i FROM n`,
+		t0.UnixMilli()-100, t0.UnixMilli()-100); err != nil {
+		b.Fatal(err)
+	}
+	ctx := context.Background()
+	b.ReportAllocs()
+	b.ResetTimer()
+	for b.Loop() {
+		claimed, err := q.claim(ctx, []string{"rare", "other"}, 10, t0)
+		if err != nil || len(claimed) != 10 {
+			b.Fatalf("claimed %d: %v", len(claimed), err)
+		}
+		b.StopTimer()
+		if _, err := db.Exec(`UPDATE jobs SET state = 'created', started_at = NULL WHERE state = 'active'`); err != nil {
+			b.Fatal(err)
+		}
+		b.StartTimer()
+	}
+}

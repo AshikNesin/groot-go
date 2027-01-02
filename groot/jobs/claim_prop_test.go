@@ -28,6 +28,12 @@ func TestPropClaimTakesTheFirstDueJobsInOrder(t *testing.T) {
 		if round%2 == 1 {
 			priorities = 50 // more than claimPriorities: the sorted statement finishes
 		}
+		names := []string{"mine", "yours"}
+		if round%4 >= 2 { // more than claimNames: the sorted statement throughout
+			for i := range 120 {
+				names = append(names, fmt.Sprintf("unused-%d", i))
+			}
+		}
 		var due []key
 		for i := range 150 + r.IntN(100) {
 			k := key{r.IntN(priorities) - priorities/2, now + int64(r.IntN(40)) - 30, now - int64(r.IntN(40))}
@@ -45,7 +51,7 @@ func TestPropClaimTakesTheFirstDueJobsInOrder(t *testing.T) {
 		})
 		for len(due) > 0 {
 			limit := 1 + r.IntN(40)
-			claimed, err := q.claim(h.ctx, []string{"mine", "yours"}, limit, t0)
+			claimed, err := q.claim(h.ctx, names, limit, t0)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -62,7 +68,7 @@ func TestPropClaimTakesTheFirstDueJobsInOrder(t *testing.T) {
 				t.Fatalf("round %d, %d priorities, limit %d:\nclaimed %v\nwant    %v", round, priorities, limit, got, want)
 			}
 		}
-		if claimed, err := q.claim(h.ctx, []string{"mine", "yours"}, 10, t0); err != nil || len(claimed) != 0 {
+		if claimed, err := q.claim(h.ctx, names, 10, t0); err != nil || len(claimed) != 0 {
 			t.Fatalf("round %d: claimed %d jobs that are not due or not ours: %v", round, len(claimed), err)
 		}
 	}

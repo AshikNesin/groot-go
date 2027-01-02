@@ -1382,3 +1382,16 @@ func TestInfinityUnderAnUntypedSchema(t *testing.T) {
 		t.Errorf("number: %q", got)
 	}
 }
+
+// A redirect URI is registered without a fragment, and a bare "#" is one.
+func TestRedirectURIWithABareHashIsRefused(t *testing.T) {
+	for uri, want := range map[string]string{
+		"http://127.0.0.1:9/cb#":  "http://127.0.0.1:9/cb# has a fragment",
+		"https://app.example/cb#": "https://app.example/cb# has a fragment",
+		"https://app.example/cb":  "",
+	} {
+		if got := redirectURIProblem(uri); got != want {
+			t.Errorf("%s: %q, want %q", uri, got, want)
+		}
+	}
+}

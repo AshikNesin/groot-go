@@ -66,7 +66,7 @@ func redirectURIProblem(value string) string {
 	if err != nil || u.Scheme == "" {
 		return value + " is not an absolute URI"
 	}
-	if u.Fragment != "" {
+	if u.Fragment != "" || strings.Contains(value, "#") { // a bare "#" too (RFC 6749 §3.1.2)
 		return value + " has a fragment"
 	}
 	scheme := strings.ToLower(u.Scheme)
