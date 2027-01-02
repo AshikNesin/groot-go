@@ -1348,29 +1348,34 @@ func TestFixed_NilToolResultPanics(t *testing.T) {
 }
 
 // Fixed; this did not hold: "reading a body costs time in proportion to its size".
-// obj.set scans every earlier key for each new one, so an object of n
-// distinct keys costs n²: four times the keys take about sixteen times
-// as long (a 4 MiB body of ~350k keys holds a core for minutes).
+// obj.set scanned every earlier key for each new one, so an object of n
+// distinct keys cost n²: 160,000 keys held a core for 34 s. Linear, the
+// 200,000 here take a fraction of a second; the limit is far from both.
 func TestFixed_ObjectDecodingIsQuadratic(t *testing.T) {
-	cost := func(n int) time.Duration {
-		var b bytes.Buffer
-		b.WriteByte('{')
-		for i := 0; i < n; i++ {
-			fmt.Fprintf(&b, `"k%d":1,`, i)
-		}
-		b.WriteString(`"z":1}`)
-		best := time.Duration(math.MaxInt64)
-		for i := 0; i < 3; i++ {
-			start := time.Now()
-			if _, err := decodeJSON(b.Bytes()); err != nil {
-				t.Fatal(err)
-			}
-			best = min(best, time.Since(start))
-		}
-		return best
+	var b bytes.Buffer
+	b.WriteByte('{')
+	for i := 0; i < 200000; i++ {
+		fmt.Fprintf(&b, `"k%d":1,`, i)
 	}
-	small, large := cost(3000), cost(12000)
-	if ratio := float64(large) / float64(small); ratio > 8 {
-		t.Fatalf("3000 keys: %v, 12000 keys: %v: %.1f× the time for 4× the input (linear is 4×)", small, large, ratio)
+	b.WriteString(`"z":1}`)
+	start := time.Now()
+	if _, err := decodeJSON(b.Bytes()); err != nil {
+		t.Fatal(err)
+	}
+	if took := time.Since(start); took > 10*time.Second {
+		t.Fatalf("200,000 keys took %v", took)
+	}
+}
+
+// As zod 4.6.7 answers: a schema that names no type takes Infinity, one
+// that says number does not.
+func TestInfinityUnderAnUntypedSchema(t *testing.T) {
+	v := mustDecode(t, `{"a":1e999}`)
+	if issues := validateSchema(v, mustDecode(t, `{"type":"object","properties":{"a":{}}}`).(obj)); len(issues) != 0 {
+		t.Errorf("no type: %s", joinIssues(issues))
+	}
+	issues := validateSchema(v, mustDecode(t, `{"type":"object","properties":{"a":{"type":"number"}}}`).(obj))
+	if got := joinIssues(issues); got != "a: Invalid input: expected number, received Infinity" {
+		t.Errorf("number: %q", got)
 	}
 }

@@ -98,7 +98,8 @@ func redirectURIMatches(registered []string, requested string) bool {
 		if err != nil {
 			continue
 		}
-		if strings.ToLower(have.Scheme) == "http" && strings.EqualFold(have.Hostname(), want.Hostname()) &&
+		if strings.ToLower(have.Scheme) == "http" && have.User == nil && !strings.Contains(r, "#") &&
+			strings.EqualFold(have.Hostname(), want.Hostname()) &&
 			pathOrSlash(have) == pathOrSlash(want) && have.RawQuery == want.RawQuery {
 			return true
 		}

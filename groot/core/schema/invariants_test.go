@@ -100,19 +100,25 @@ func TestInvariantMigrateRecordsEveryFileOnce(t *testing.T) {
 	}
 	var before, after string
 	dump := `SELECT group_concat(type || ' ' || name || ' ' || COALESCE(sql, ''), char(10)) FROM (SELECT * FROM sqlite_master ORDER BY name)`
-	db.QueryRow(dump).Scan(&before)
+	if err := db.QueryRow(dump).Scan(&before); err != nil {
+		t.Fatal(err)
+	}
 	for i := 0; i < 3; i++ {
 		if ran, err := Migrate(db); err != nil || len(ran) != 0 {
 			t.Fatalf("run %d = %v (%v), want nothing", i+2, ran, err)
 		}
 	}
-	db.QueryRow(dump).Scan(&after)
+	if err := db.QueryRow(dump).Scan(&after); err != nil {
+		t.Fatal(err)
+	}
 	if before != after || recorded() != strings.Join(want, ",") {
 		t.Fatal("re-running Migrate changed the schema or the record")
 	}
 	// The app's own table of migrations is a different table.
 	var appTable int
-	db.QueryRow(`SELECT COUNT(*) FROM sqlite_master WHERE name = 'migrations'`).Scan(&appTable)
+	if err := db.QueryRow(`SELECT COUNT(*) FROM sqlite_master WHERE name = 'migrations'`).Scan(&appTable); err != nil {
+		t.Fatal(err)
+	}
 	if appTable != 0 {
 		t.Fatal("the kit's migrations wrote the app's migrations table")
 	}
@@ -237,7 +243,9 @@ func TestInvariantConcurrentStartsApplyEachFileOnce(t *testing.T) {
 		}
 		applied += len(ran)
 		var recorded, distinct int
-		db.QueryRow(`SELECT COUNT(*), COUNT(DISTINCT migration_number) FROM groot_migrations`).Scan(&recorded, &distinct)
+		if err := db.QueryRow(`SELECT COUNT(*), COUNT(DISTINCT migration_number) FROM groot_migrations`).Scan(&recorded, &distinct); err != nil {
+			t.Fatal(err)
+		}
 		if applied != len(names) || recorded != len(names) || distinct != len(names) {
 			t.Fatalf("round %d: %d files applied in all, %d recorded (%d distinct), want %d each", round, applied, recorded, distinct, len(names))
 		}

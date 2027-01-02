@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -313,9 +314,15 @@ func TestInvariantNoEmptyTitleThroughAnyDoor(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	reply, _ := io.ReadAll(res.Body)
 	res.Body.Close()
+	if res.StatusCode != 200 || !strings.Contains(string(reply), `"isError":true`) {
+		t.Fatalf("create_todo with an empty title = %d %s, want a tool error", res.StatusCode, reply)
+	}
 	var empty, total int
-	h.app.Todos.DB.QueryRow(`SELECT COALESCE(SUM(title = ''), 0), COUNT(*) FROM todos`).Scan(&empty, &total)
+	if err := h.app.Todos.DB.QueryRow(`SELECT COALESCE(SUM(title = ''), 0), COUNT(*) FROM todos`).Scan(&empty, &total); err != nil {
+		t.Fatal(err)
+	}
 	if empty != 0 || total != 1 {
 		t.Fatalf("%d todos, %d with an empty title; want 1 and 0", total, empty)
 	}

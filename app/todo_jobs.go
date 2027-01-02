@@ -36,6 +36,8 @@ func registerTodoJobs(q *jobs.Queue, todos *Todos) {
 		// In milliseconds: as a time.Duration, 106,752 days overflows and
 		// turns the cutoff into a time in the future, which deletes every
 		// completed todo. More days than have passed since 1970 keeps all.
+		// Fewer than none deletes all that are completed, as none does.
+		days = max(days, 0)
 		const dayMs = 24 * 60 * 60 * 1000
 		now := todos.Now().UnixMilli()
 		cutoff := int64(0)

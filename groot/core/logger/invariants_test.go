@@ -61,7 +61,7 @@ func invKeys(t *testing.T, line string) ([]string, map[string]any) {
 	if _, err := dec.Token(); err != nil {
 		t.Fatalf("bad JSON in %q: %v", line, err)
 	}
-	if dec.More() {
+	if _, err := dec.Token(); err != io.EOF {
 		t.Fatalf("data after the object in %q", line)
 	}
 	return keys, values

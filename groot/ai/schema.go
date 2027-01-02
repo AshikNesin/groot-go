@@ -34,10 +34,10 @@ func SchemaOf(v any) (json.RawMessage, error) {
 }
 
 var (
-	timeType   = reflect.TypeOf(time.Time{})
-	rawType    = reflect.TypeOf(json.RawMessage{})
-	numberType = reflect.TypeOf(json.Number(""))
-	bytesType  = reflect.TypeOf([]byte(nil))
+	timeType      = reflect.TypeOf(time.Time{})
+	rawType       = reflect.TypeOf(json.RawMessage{})
+	numberType    = reflect.TypeOf(json.Number(""))
+	marshalerType = reflect.TypeOf((*json.Marshaler)(nil)).Elem()
 )
 
 func schemaFor(t reflect.Type, seen map[reflect.Type]bool) (map[string]any, error) {
@@ -51,7 +51,8 @@ func schemaFor(t reflect.Type, seen map[reflect.Type]bool) (map[string]any, erro
 		return map[string]any{}, nil
 	case t == numberType:
 		return map[string]any{"type": "number"}, nil
-	case t == bytesType: // encoding/json reads and writes it as base64
+	case t.Kind() == reflect.Slice && t.Elem().Kind() == reflect.Uint8 && !t.Elem().Implements(marshalerType):
+		// []byte, named or not: encoding/json reads and writes it as base64
 		return map[string]any{"type": "string", "contentEncoding": "base64"}, nil
 	}
 	switch t.Kind() {

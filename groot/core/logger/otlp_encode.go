@@ -109,7 +109,7 @@ func appendTag(b []byte, field, wire int) []byte {
 
 // appendString writes a string field. It must be UTF-8: a decoder that
 // checks refuses the whole request otherwise, so each byte that is not
-// becomes U+FFFD, as in the JSON encoding.
+// valid UTF-8 becomes U+FFFD, as in the JSON encoding.
 func appendString(b []byte, field int, s string) []byte {
 	if !utf8.ValidString(s) {
 		s = string([]rune(s))

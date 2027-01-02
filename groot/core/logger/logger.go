@@ -6,7 +6,7 @@
 //     production, a coloured single line in development — filtered by a
 //     level from LOG_LEVEL (trace, debug, info, warn, error, fatal or
 //     silent);
-//   - redaction: string fields named password, secret, cvc, cvv,
+//   - redaction: fields named password, secret, cvc, cvv,
 //     cardnumber, totp, otp or authorization become "[REDACTED]", and every
 //     string and message passes through an optional scrubber (SetScrubber);
 //   - request-scoped fields (WithRequest, RequestID, AddBreadcrumb) and

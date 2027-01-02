@@ -182,9 +182,10 @@ func checkValue(v any, t string, schema obj, path []any) []issue {
 	switch x := v.(type) {
 	case json.Number:
 		f, _ := x.Float64()
-		if math.IsInf(f, 0) {
+		if math.IsInf(f, 0) && (t == "number" || t == "integer") {
 			// 1e999 is JSON, and JSON.parse reads it as Infinity, which
-			// zod takes for no number at all.
+			// zod takes for no number at all. A schema with no type takes
+			// any value, this one too.
 			return []issue{at(path, "Invalid input: expected number, received "+jsInfinity(f))}
 		}
 		if t == "integer" {

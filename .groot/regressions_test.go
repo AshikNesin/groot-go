@@ -146,7 +146,7 @@ func TestPropGrootMkNeverChangesTheDefaultGoal(t *testing.T) {
 // lockfile alone, before the install.
 func TestPropEveryFrozenInstallKeepsPnpmOutOfTheLockfile(t *testing.T) {
 	files := []string{"groot.mk", "Dockerfile"}
-	workflows, err := filepath.Glob(filepath.Join("..", ".github", "workflows", "*.yml"))
+	workflows, err := filepath.Glob(filepath.Join("..", ".github", "workflows", "*.y*ml"))
 	if err != nil {
 		t.Fatal(err)
 	}

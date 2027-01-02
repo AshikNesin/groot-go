@@ -665,6 +665,8 @@ func TestFixed_SchemaRefusesWhatGoMarshals(t *testing.T) {
 	for name, v := range map[string]any{
 		"a nil pointer":      &struct{ Note *string }{},
 		"a byte slice":       &struct{ Data []byte }{Data: []byte{1, 2, 3}},
+		"a named byte slice": &struct{ Data json.RawMessage }{Data: json.RawMessage(`{"a":1}`)},
+		"a named bytes type": &struct{ Data invBlob }{Data: invBlob{1, 2, 3}},
 		"the largest int64":  &struct{ N int64 }{N: math.MaxInt64},
 		"the largest uint64": &struct{ N uint64 }{N: math.MaxUint64},
 		"a json.Number":      &struct{ N json.Number }{N: "12"},
@@ -722,8 +724,8 @@ func TestFixed_ValidatedOutputDoesNotDecode(t *testing.T) {
 		`{"count":1,"small":1,"size":-1}`,
 	} {
 		var out counts
-		if err := invObject(t, output, &out); err != nil && !strings.HasPrefix(err.Error(), "AI output failed schema validation") {
-			t.Errorf("output %s passed validation, then: %v", output, err)
+		if err := invObject(t, output, &out); err == nil || !strings.HasPrefix(err.Error(), "AI output failed schema validation") {
+			t.Errorf("output %s: %v, want a schema validation error", output, err)
 		}
 	}
 }
@@ -803,3 +805,6 @@ func TestInvariant_EmbedOrderFollowsTheTexts(t *testing.T) {
 		}
 	}
 }
+
+// invBlob is a []byte under another name: base64 in JSON all the same.
+type invBlob []byte
