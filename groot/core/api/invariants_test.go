@@ -443,7 +443,6 @@ func TestInvariant_ParseBodyKinds(t *testing.T) {
 		`{"name":1}`:                 {400, "VALIDATION_ERROR", "Validation failed", `{"name":["Invalid input: expected string, received number"]}`, ""},
 		`{"age":"1"}`:                {400, "VALIDATION_ERROR", "Validation failed", `{"age":["Invalid input: expected number, received string"]}`, ""},
 		`{"tags":{}}`:                {400, "VALIDATION_ERROR", "Validation failed", `{"tags":["Invalid input: expected array, received object"]}`, ""},
-		`{"tags":["a",2]}`:           {400, "VALIDATION_ERROR", "Validation failed", `{"tags.1":["Invalid input: expected string, received number"]}`, ""},
 		`{"on":"yes"}`:               {400, "VALIDATION_ERROR", "Validation failed", `{"on":["Invalid input: expected boolean, received string"]}`, ""},
 		`{"name":["a"]}`:             {400, "VALIDATION_ERROR", "Validation failed", `{"name":["Invalid input: expected string, received array"]}`, ""},
 		`{"name":"a","tags":"x"}`:    {400, "VALIDATION_ERROR", "Validation failed", `{"tags":["Invalid input: expected array, received string"]}`, ""},
@@ -466,6 +465,22 @@ func TestInvariant_ParseBodyKinds(t *testing.T) {
 		if e.Status != w.status || e.Code != w.code || e.Message != w.message || string(details) != w.details {
 			t.Errorf("%q: %d %s %q %s; want %d %s %q %s", body, e.Status, e.Code, e.Message, details, w.status, w.code, w.message, w.details)
 		}
+	}
+}
+
+// A wrongly typed item of a list is a field error. Its key is what
+// encoding/json reports: the item ("tags.1", as zod's path reads) from
+// Go 1.27, the list ("tags") before it.
+func TestInvariant_ParseWrongItemType(t *testing.T) {
+	var out invBody
+	e, _ := Parse(invPost(`{"tags":["a",2]}`), &out).(*Error)
+	if e == nil || e.Status != 400 || e.Code != "VALIDATION_ERROR" || e.Message != "Validation failed" {
+		t.Fatalf("Parse = %+v", e)
+	}
+	details, _ := json.Marshal(e.Details)
+	if got := string(details); got != `{"tags.1":["Invalid input: expected string, received number"]}` &&
+		got != `{"tags":["Invalid input: expected string, received number"]}` {
+		t.Errorf("details %s", got)
 	}
 }
 

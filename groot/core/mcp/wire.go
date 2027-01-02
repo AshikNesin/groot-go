@@ -62,7 +62,7 @@ func (o obj) MarshalJSON() ([]byte, error) { return encode(o), nil }
 func decodeJSON(raw []byte) (any, error) {
 	dec := json.NewDecoder(bytes.NewReader(raw))
 	dec.UseNumber()
-	v, err := decodeValue(dec)
+	v, err := decodeValue(dec, 0)
 	if err != nil {
 		return nil, err
 	}
@@ -72,7 +72,16 @@ func decodeJSON(raw []byte) (any, error) {
 	return v, nil
 }
 
-func decodeValue(dec *json.Decoder) (any, error) {
+// maxDepth is how deep a document may nest: json.Unmarshal's own limit.
+// decodeValue and writeJSON call themselves once per level, and before Go
+// 1.27 the token reader they use has no limit of its own, so 4 MiB of "["
+// would run the stack out and end the process.
+const maxDepth = 10000
+
+func decodeValue(dec *json.Decoder, depth int) (any, error) {
+	if depth >= maxDepth {
+		return nil, errors.New("exceeded max depth")
+	}
 	tok, err := dec.Token()
 	if err != nil {
 		return nil, err
@@ -89,7 +98,7 @@ func decodeValue(dec *json.Decoder) (any, error) {
 					return nil, err
 				}
 				k, _ := kt.(string)
-				v, err := decodeValue(dec)
+				v, err := decodeValue(dec, depth+1)
 				if err != nil {
 					return nil, err
 				}
@@ -119,7 +128,7 @@ func decodeValue(dec *json.Decoder) (any, error) {
 		case '[':
 			a := []any{}
 			for dec.More() {
-				v, err := decodeValue(dec)
+				v, err := decodeValue(dec, depth+1)
 				if err != nil {
 					return nil, err
 				}

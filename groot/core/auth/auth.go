@@ -206,7 +206,22 @@ func (s *Service) HasAnyUser(ctx context.Context) (bool, error) {
 // SetupFirstUser creates the first account, an admin; 403 once any
 // account exists. Two racing first-run requests cannot both succeed.
 func (s *Service) SetupFirstUser(ctx context.Context, in CreateUserInput) (User, error) {
-	closed := api.Forbidden("Setup is already complete. Sign in instead.")
+	// The transaction reads, then writes. When another connection commits
+	// in between, SQLite refuses the write at once (its snapshot is stale),
+	// whatever busy_timeout says: start again, and read what is there now.
+	for attempt := 0; ; attempt++ {
+		u, err := s.setupFirstUser(ctx, in)
+		if err == nil || attempt == 4 || !isBusy(err) {
+			return u, err
+		}
+	}
+}
+
+func isBusy(err error) bool {
+	return strings.Contains(err.Error(), "locked") || strings.Contains(err.Error(), "busy") || strings.Contains(err.Error(), "SQLITE_BUSY")
+}
+
+func (s *Service) setupFirstUser(ctx context.Context, in CreateUserInput) (User, error) {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return User{}, err
@@ -217,16 +232,13 @@ func (s *Service) SetupFirstUser(ctx context.Context, in CreateUserInput) (User,
 		return User{}, err
 	}
 	if n > 0 {
-		return User{}, closed
+		return User{}, api.Forbidden("Setup is already complete. Sign in instead.")
 	}
 	u, err := s.createUser(ctx, tx, in, true)
 	if err != nil {
 		return User{}, err
 	}
 	if err := tx.Commit(); err != nil {
-		if strings.Contains(err.Error(), "locked") || strings.Contains(err.Error(), "busy") {
-			return User{}, closed
-		}
 		return User{}, err
 	}
 	return u, nil

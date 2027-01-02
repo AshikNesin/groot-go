@@ -756,7 +756,8 @@ func TestFixed_ProtobufStringsAreNotAlwaysUTF8(t *testing.T) {
 			t.Errorf("protobuf string field %s holds %q, which is not UTF-8", name, s)
 		}
 	}
-	if js := string(b.encodeJSON()); !utf8.ValidString(js) || !strings.Contains(js, "caf\ufffd closed") {
+	// encoding/json writes U+FFFD itself from Go 1.27 and as an escape before.
+	if js := string(b.encodeJSON()); !utf8.ValidString(js) || !(strings.Contains(js, "caf\ufffd closed") || strings.Contains(js, `caf\ufffd closed`)) {
 		t.Errorf("the JSON encoding: %s", js)
 	}
 }

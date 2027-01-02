@@ -39,6 +39,8 @@ Faster where the cost grew with the data, and the bugs that a search for unstate
   - An object's integer keys come first.
   - A loopback redirect may differ from the registered one in its port only, not by a fragment or credentials.
   - A tool that returns a nil `*ToolResult` no longer panics the request.
+- `/mcp` refuses a body nested deeper than 10,000 on Go 1.26 too, where 4 MiB of `[` ran the stack out and ended the process.
+- First-run setup: of several requests racing, the losers get the 403, never a 500.
 - Storage (`Local`): a file name of 235 to 255 bytes can be stored, and a listing no longer shows an upload in progress.
 - The request log records the response's status, not a 103 sent before it.
 - OTLP protobuf strings are always UTF-8: one log line with a stray byte could make a collector refuse its whole batch.
