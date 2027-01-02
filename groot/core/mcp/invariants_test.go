@@ -201,6 +201,9 @@ func TestInvariant_NestingIsBounded(t *testing.T) {
 	if _, err := decodeJSON(nest(10000)); err != nil {
 		t.Fatalf("depth 10000: %v", err)
 	}
+	if _, err := decodeJSON([]byte(strings.Repeat("[", 10000) + "1" + strings.Repeat("]", 10000))); err != nil {
+		t.Fatalf("a number at depth 10000: %v", err)
+	}
 	if _, err := decodeJSON(nest(10001)); err == nil {
 		t.Fatal("depth 10001 was decoded")
 	}

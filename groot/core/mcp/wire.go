@@ -79,15 +79,15 @@ func decodeJSON(raw []byte) (any, error) {
 const maxDepth = 10000
 
 func decodeValue(dec *json.Decoder, depth int) (any, error) {
-	if depth >= maxDepth {
-		return nil, errors.New("exceeded max depth")
-	}
 	tok, err := dec.Token()
 	if err != nil {
 		return nil, err
 	}
 	switch t := tok.(type) {
 	case json.Delim:
+		if depth >= maxDepth { // an object or array inside maxDepth of them
+			return nil, errors.New("exceeded max depth")
+		}
 		switch t {
 		case '{':
 			o := obj{}
